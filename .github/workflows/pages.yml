@@ -56,41 +56,7 @@ jobs:
             200) ;;
             *) echo "Unable to check the published snapshot (HTTP $status)."; exit 1 ;;
           esac
-          python3 - <<'PY'
-          import json
-          import os
-          import re
-          from pathlib import Path
-
-          block = re.compile(r'<script type="application/json" id="snapshot">(.*?)</script>', re.S)
-          def unpack(html):
-              match = block.search(html)
-              if match is None:
-                  raise ValueError("Missing embedded snapshot")
-              return match, json.loads(match[1])
-
-          def dates(data):
-              return (data["dashboard"]["trade_date"], data["flow-overview"]["as_of_date"])
-
-          previous_html = (Path(os.environ["RUNNER_TEMP"]) / "published.html").read_text(encoding="utf-8")
-          _, previous = unpack(previous_html)
-          page = Path("index.html")
-          html = page.read_text(encoding="utf-8")
-          match, current = unpack(html)
-          current_dates, previous_dates = dates(current), dates(previous)
-          regresses = any(a < b for a, b in zip(current_dates, previous_dates))
-          if regresses and os.environ["REFRESHED"] == "true":
-              raise ValueError(f"History regressed from {previous_dates} to {current_dates}")
-          if regresses or (current_dates == previous_dates and
-                           current["dashboard"]["generated_at"] < previous["dashboard"]["generated_at"]):
-              # Keep the deployed observations, plus any new inputs and method definitions in this checkout.
-              retained = {**current, **previous, "methods": current["methods"]}
-              payload = json.dumps(retained, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-              page.write_text(html[:match.start(1)] + payload.replace("<", "\\u003c") + html[match.end(1):], encoding="utf-8")
-              print(f"Reused published quote and share dates {previous_dates}")
-          else:
-              print(f"Publishing quote and share dates {current_dates}")
-          PY
+          python3 tools/fund_review.py index.html "$RUNNER_TEMP/published.html" "$REFRESHED"
 
       - name: Stage public files
         run: |

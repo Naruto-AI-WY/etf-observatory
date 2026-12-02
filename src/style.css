@@ -71,7 +71,13 @@ h3 { font-size: 1.05rem }
 .section-head p { margin-top: 5px; font-size: .9rem }
 .turnover h2 { font-size: clamp(23px, 2.15vw, 33px); font-weight: 720 }
 #snapshot-stamp, #feed-state { color: var(--muted); font-size: .8rem; line-height: 1.6 }
-#feed-state { flex-shrink: 1; margin-top: 5px; text-align: right; max-width: 48% }
+.feed-block { max-width: 48%; text-align: right }
+#feed-state { margin-top: 5px }
+#feed-state time { display: inline-block; white-space: nowrap }
+#feed-coverage { margin-top: 2px; color: var(--muted); font-size: .82rem; line-height: 1.65 }
+#feed-coverage summary { color: var(--accent); padding-block: 2px }
+#coverage-detail { text-align: left; margin-top: 5px; padding: 8px 12px; background: var(--soft); border-radius: 6px; overflow-wrap: anywhere }
+#coverage-detail p { margin: 3px 0; font-size: .82rem }
 #feed-state::before { content: ""; display: inline-block; vertical-align: .06em; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #81919c }
 #feed-state[data-state=live]::before { background: #148462 }
 #feed-state[data-state=cached]::before { background: #a16a18 }
@@ -89,6 +95,22 @@ h3 { font-size: 1.05rem }
 .turn-stat dt { display: flex; gap: 7px; align-items: center; color: #3c5767; font-size: .86rem; line-height: 1.45 }
 .turn-stat dt i { width: 18px; border-top: 3px solid var(--accent); border-radius: 1px }
 .turn-stat dt i.previous { border-top: 2px dashed #687c98 }
+.turn-stat:has(.delta-toggle) { position: relative }
+.delta-toggle { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 650; text-align: left }
+.delta-toggle::before { content: ""; position: absolute; inset: 0 }
+.delta-toggle::after { content: ""; display: inline-block; margin: 0 1px 2px 5px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) }
+.delta-toggle[aria-expanded=true]::after { transform: rotate(225deg); margin-bottom: 0 }
+.attribution { margin-block: 10px 15px; padding-block: 6px; font-size: .87rem }
+.attribution h3 { font-size: 1rem; color: var(--navy) }
+.attribution .note { margin: 4px 0 9px }
+.attribution td:first-child { white-space: normal; min-width: 100px }
+.attribution td:first-child small { display: block; margin: 2px 0 0; color: var(--muted) }
+.attribution .missing-funds { margin-top: 8px; font-size: .83rem }
+#fund-review .tablewrap { margin-block: 8px }
+#fund-review td:first-child small { display: block; margin: 2px 0 0 }
+@media (max-width: 760px) {
+  #fund-review td:first-child { min-width: 92px; max-width: 138px; white-space: normal }
+}
 .turn-stat dd { margin: 4px 0 0; color: var(--navy); font-size: clamp(23px, 2.2vw, 36px); line-height: 1.18; font-weight: 650; letter-spacing: -.025em }
 .turn-stat dd small { margin-left: 4px; font-weight: 500; letter-spacing: 0; font-size: .78rem; white-space: nowrap }
 .turn-stat .turn-period { display: block; margin-top: 4px; color: var(--muted); font-size: .79rem; font-weight: 400; letter-spacing: 0; line-height: 1.4 }
@@ -169,6 +191,8 @@ footer { padding: 8px 4px 0 }
   .section-head { display: block; margin-bottom: 12px }
   .section-head p { font-size: 13px; margin-top: 3px }
   #feed-state { max-width: 100%; text-align: left; font-size: 12px; margin-top: 7px }
+  .feed-block { max-width: 100%; text-align: left }
+  #feed-coverage summary { font-size: 12px }
   .view-controls { align-items: stretch; flex-wrap: wrap; gap: 8px; margin-bottom: 12px }
   .segments { flex: 1 0 auto; justify-content: stretch }
   .segments button { flex: 1; font-size: 13px; padding: 8px }

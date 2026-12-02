@@ -54,16 +54,38 @@
     };
   };
 
-  function marketClock(now, stamp) {
+  // Polling windows use Beijing time. Only the source can confirm that a
+  // session actually traded (weekday holidays included).
+  function sessionAt(now) {
     const local = new Date(now + 8*3600000);
     const weekday = local.getUTCDay();
-    const hhmm = local.getUTCHours()*100 + local.getUTCMinutes();
-    const open = weekday > 0 && weekday < 6 && ((hhmm >= 915 && hhmm <= 1130) || (hhmm >= 1300 && hhmm <= 1505));
-    const exchangeTime = Date.UTC(+stamp.slice(0,4),+stamp.slice(4,6)-1,+stamp.slice(6,8),+stamp.slice(8,10)-8,+stamp.slice(10,12),+stamp.slice(12,14));
-    if (hhmm < 915) local.setUTCDate(local.getUTCDate()-1);
-    while ([0,6].includes(local.getUTCDay())) local.setUTCDate(local.getUTCDate()-1);
-    const expected = local.toISOString().slice(0,10).replaceAll('-','');
-    return {market_hours:open,stale:open ? now-exchangeTime > 300000 : stamp.slice(0,8) < expected};
+    const date = local.toISOString().slice(0,10).replaceAll('-','');
+    const seconds = local.getUTCHours()*3600 + local.getUTCMinutes()*60 + local.getUTCSeconds();
+    const minute = Math.floor(seconds/60);
+    let phase;
+    if (weekday === 0 || weekday === 6) phase = 'weekend';
+    else if (minute < 555) phase = 'premarket';
+    else if (minute < 565) phase = 'auction';
+    else if (minute < 570) phase = 'opening_gap';
+    else if (minute < 690) phase = 'morning';
+    else if (minute < 780) phase = 'lunch';
+    else if (minute < 900) phase = 'afternoon';
+    else if (minute < 906) phase = 'closing_buffer';
+    else phase = 'afterhours';
+    const fast = ['auction','morning','afternoon','closing_buffer'].includes(phase);
+    return {date, seconds, phase, fast, key:date + '-' + phase};
+  }
+
+  function quoteFreshness(session, stamp) {
+    const {date, seconds, phase} = session;
+    if (phase === 'premarket' || phase === 'weekend') return 'last_session';
+    if (stamp.slice(0,8) !== date) return phase === 'afterhours' ? 'last_session' : 'awaiting';
+    const quoted = +stamp.slice(8,10)*3600 + +stamp.slice(10,12)*60 + +stamp.slice(12,14);
+    const start = {auction:555, morning:570, afternoon:780}[phase];
+    if (start != null && quoted < start*60 && seconds < start*60+300) return 'awaiting';
+    const end = {opening_gap:565, lunch:690, closing_buffer:900, afterhours:900}[phase];
+    const expected = end == null ? seconds : end*60;
+    return expected-quoted > 300 ? 'stale' : 'current';
   }
 
   // Both Tencent endpoints return JSON despite a text/html response type.
@@ -120,8 +142,9 @@
     return view;
   }
 
-  function chartPoints(points) {
-    return points.filter((point,i) => i === points.length-1 || (+point.time.slice(3)%5 === 0 && !['09:30','13:00'].includes(point.time)));
+  function chartPoints(points, retainedTimes) {
+    return points.filter((point,i) => i === points.length-1 || retainedTimes?.has(point.time) ||
+      (+point.time.slice(3)%5 === 0 && !['09:30','13:00'].includes(point.time)));
   }
 
   function sumSeries(items,key) {
@@ -149,14 +172,28 @@
       if (day && day.date > previous) previous = day.date;
       return {code,name,tcode,today,previous_date:day?.date ?? '',previous:marketPoints(day?.data)};
     });
-    const comparable = items.filter(i => basket.default_codes.includes(i.code) && i.previous_date === previous && i.today.length && i.previous.length);
-    const aggregate = {today:chartPoints(sumSeries(comparable,'today')),previous:chartPoints(sumSeries(comparable,'previous'))};
+    const expected = basket.expected_codes ?? basket.default_codes;
+    const missing = [], comparable = [];
+    for (const code of expected) {
+      const item = items.find(i=>i.code === code);
+      let reason;
+      if (!item?.today.length) reason = '缺当日分时';
+      else if (!item.previous.length) reason = '缺上一交易日分时';
+      else if (item.previous_date !== previous) reason = '对照交易日不一致';
+      if (reason) missing.push({code,name:item?.name ?? code,reason});
+      else comparable.push(item);
+    }
+    const today = sumSeries(comparable,'today'), prior = sumSeries(comparable,'previous');
+    const commonTimes = new Set([today.at(-1)?.time, prior.at(-1)?.time]);
+    const aggregate = {today:chartPoints(today,commonTimes),previous:chartPoints(prior,commonTimes)};
     for (const item of items) {
-      item.today = chartPoints(item.today);
-      item.previous = chartPoints(item.previous);
+      const retained = new Set([...commonTimes,item.today.at(-1)?.time,item.previous.at(-1)?.time]);
+      item.today = chartPoints(item.today,retained);
+      item.previous = chartPoints(item.previous,retained);
     }
     return {date:tradeDate, previous_date:previous, time:aggregate.today.at(-1)?.time ?? '—', source,
-      default_codes:comparable.map(i=>i.code), comparison_count:comparable.length, items, aggregate,
+      expected_codes:[...expected], missing_comparisons:missing, default_codes:comparable.map(i=>i.code),
+      comparison_count:comparable.length, items, aggregate,
       note:'腾讯分钟累计成交额，两日合计使用同一篮子，仅统计连续交易时段。'};
   }
 
@@ -168,10 +205,15 @@
     const minuteSymbols = Object.keys(seed.minutes);
     const historySymbols = [...new Set([...Object.keys(seed.days),...basket.items.map(i=>i.tcode)])];
     if (![...funds.map(f=>f.tcode),...minuteSymbols,...historySymbols].every(s=>symbolPattern.test(s))) throw new Error('ETF 行情代码无效');
-    let minutes = {}, days = {...seed.days}, minuteDate = '', minuteFetched = 0, minuteFallback = 0;
-    let latest, pending, nextFetch = 0, revision = 0;
+    const names = new Map(funds.map(f=>[f.tcode,f.name]));
+    function describe(ticker) {
+      const name = names.get(ticker) || seed.minutes[ticker]?.data?.[ticker]?.qt?.[ticker]?.[1];
+      return {code:ticker.slice(2),name:name || ticker};
+    }
+    let minutes = {}, days = {...seed.days}, minuteDate = '', minuteFetched = 0, minuteFallback = [];
+    let latest, pending, nextFetch = 0, revision = 0, cachedSession;
 
-    async function refresh() {
+    async function refresh(requestSession) {
       const quotes = await readQuotes(funds);
       const stamp = [...quotes.values()].map(row=>row[30]).sort().at(-1);
       if (stamp < (latest?.['live-flow'].time ?? seed['live-flow'].time)) throw new Error('行情源暂未更新到已有快照');
@@ -183,7 +225,7 @@
       };
       const validDay = (obj,code) => obj?.data?.[code]?.data?.some(day => day.date === date && day.data?.length);
       const needDays = historySymbols.filter(code=>!validDay(days[code],code));
-      const needMinutes = date !== minuteDate || now - minuteFetched >= 55000;
+      const needMinutes = requestSession.key !== cachedSession || date !== minuteDate || now - minuteFetched >= 55000;
       const fallbacks = [];
       const [minuteUpdate, dayUpdate] = await Promise.all([
         needMinutes ? readSeries(minuteURL,minuteSymbols,validMinute,minutes,code=>fallbacks.push(code)) : null,
@@ -193,7 +235,7 @@
         minutes = minuteUpdate;
         minuteDate = date;
         minuteFetched = now;
-        minuteFallback = fallbacks.length;
+        minuteFallback = fallbacks.sort().map(describe);
       }
       days = Object.fromEntries(historySymbols.map(code=>[code,dayUpdate[code] || days[code]]).filter(([code,obj])=>validDay(obj,code)));
       const turn = compareTurnover(basket,minutes,days,date);
@@ -215,24 +257,38 @@
       const summary = strategy.snapshotSummary(dashboard,flow);
       Object.assign(flow,{amount_yi:summary.amountYi,buy_yi:summary.buyYi,sell_yi:summary.sellYi,net_yi:summary.netYi});
       dashboard.summary = {...base.summary,amount_yi:summary.amountYi,active_net_yi:summary.netYi,ratio:summary.multiple,avg20_yi:summary.avg20Yi,weighted_pct:summary.weightedPct,progress:summary.progress,verdict:summary.activity};
-      const clock = marketClock(now,stamp);
-      const minuteEnds = Object.entries(minutes).map(([ticker,value]) =>
-        marketPoints(value.data[ticker].data.data).at(-1)?.time).filter(Boolean).sort();
-      const interval = clock.market_hours ? 20 : 300;
+      const session = sessionAt(Date.now());
+      const freshness = quoteFreshness(session,stamp);
+      const quoteMissing = funds.filter(f=>!quotes.get(f.tcode)?.[30].startsWith(date)).map(f=>describe(f.tcode));
+      const minuteMissing = [], minuteEnds = [];
+      for (const ticker of minuteSymbols) {
+        const last = marketPoints(minutes[ticker]?.data?.[ticker]?.data?.data).at(-1);
+        if (last) minuteEnds.push(last.time);
+        else minuteMissing.push(describe(ticker));
+      }
+      minuteEnds.sort();
+      const interval = session.fast ? 20 : 300;
       latest = {dashboard,'live-flow':flow,'live-turnover':turn,minutes:monitorQuotes(minutes,minuteSymbols,quotes,date),days,_meta:{
-        state:'live',...clock,revision:++revision,trade_date:date,quote_time:stamp,source,refreshing:false,
+        state:'live',market_hours:session.fast,session_phase:session.phase,quote_freshness:freshness,
+        stale:freshness==='awaiting'||freshness==='stale',revision:++revision,trade_date:date,quote_time:stamp,source,refreshing:false,
         turnover_time:turn.time,minute_date:minuteEnds.length ? date : null, minute_time:minuteEnds[0]?.replace(':','') ?? null,
         fetched_at:new Date().toISOString(),quote_coverage:items.length,quote_total:funds.length,
-        minute_coverage:minuteEnds.length,minute_total:minuteSymbols.length,minute_fallback_count:minuteFallback,next_poll_seconds:interval
+        quote_missing:quoteMissing,minute_coverage:minuteEnds.length,minute_total:minuteSymbols.length,
+        minute_missing:minuteMissing,minute_fallback:minuteFallback,minute_fallback_count:minuteFallback.length,next_poll_seconds:interval
       }};
+      cachedSession = requestSession.key;
       nextFetch = Date.now() + interval*1000;
       return latest;
     }
 
     function read({force=false}={}) {
       if (pending) return pending;
-      if (!force && latest && Date.now()<nextFetch) return Promise.resolve(latest);
-      pending = refresh().finally(()=>{pending=null;});
+      const now = Date.now(), session = sessionAt(now);
+      if (!force && latest && session.key===cachedSession && now<nextFetch) return Promise.resolve(latest);
+      pending = refresh(session).catch(error=>{
+        nextFetch = 0;
+        throw error;
+      }).finally(()=>{pending=null;});
       return pending;
     }
     return {read};

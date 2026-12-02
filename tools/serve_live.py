@@ -21,9 +21,20 @@ def now():
     return datetime.now(CHINA)
 
 
+def session_phase(when):
+    if when.weekday() >= 5:
+        return "weekend"
+    minute = when.hour * 60 + when.minute
+    for boundary, phase in ((555, "premarket"), (565, "auction"), (570, "opening_gap"),
+                            (690, "morning"), (780, "lunch"), (900, "afternoon"),
+                            (906, "closing_buffer")):
+        if minute < boundary:
+            return phase
+    return "afterhours"
+
+
 def market_hours(when):
-    hhmm = when.strftime("%H%M")
-    return when.weekday() < 5 and ("0915" <= hhmm <= "1130" or "1300" <= hhmm <= "1505")
+    return session_phase(when) in {"auction", "morning", "afternoon", "closing_buffer"}
 
 
 def read_json(path):
@@ -64,24 +75,59 @@ def history_ready(data, date):
     return True
 
 
-def quote_stale(timestamp, checking):
+def quote_freshness(timestamp, checking):
     try:
         quoted = datetime.strptime(timestamp, "%Y%m%d%H%M%S").replace(tzinfo=CHINA)
     except (TypeError, ValueError):
-        return True
-    if market_hours(checking):
-        return (checking - quoted).total_seconds() > 300
-    expected = checking.date()
-    if checking.time().hour < 9 or checking.strftime("%H%M") < "0915":
-        expected -= timedelta(days=1)
-    while expected.weekday() > 4:
-        expected -= timedelta(days=1)
-    return quoted.date() < expected
+        return "awaiting"
+    phase = session_phase(checking)
+    if phase in {"premarket", "weekend"}:
+        return "last_session"
+    if quoted.date() != checking.date():
+        return "last_session" if phase == "afterhours" else "awaiting"
+    elapsed = checking.hour * 3600 + checking.minute * 60 + checking.second
+    stamp = quoted.hour * 3600 + quoted.minute * 60 + quoted.second
+    start = {"auction": 555, "morning": 570, "afternoon": 780}.get(phase)
+    if start is not None and stamp < start * 60 and elapsed < start * 60 + 300:
+        return "awaiting"
+    end = {"opening_gap": 565, "lunch": 690, "closing_buffer": 900, "afterhours": 900}.get(phase)
+    expected = elapsed if end is None else end * 60
+    return "stale" if expected - stamp > 300 else "current"
+
+
+def coverage(values):
+    flow, funds = values["live-flow"], values["dashboard"]["etfs"]
+    date = flow["date"]
+    quotes = {r["code"] for r in flow["items"] if r.get("date") == date and str(r.get("ts") or "").startswith(date)}
+    missing_quotes = [{"code": f["code"], "name": f["name"]} for f in funds if f["code"] not in quotes]
+    names = {f["tcode"]: f["name"] for f in funds}
+    names["sh000001"] = "上证指数"
+    tickers = ticker_set(values["live-turnover"])
+    cutoffs, missing = [], []
+    for ticker in tickers:
+        record = values["minutes"].get(ticker, {}).get("data", {}).get(ticker, {}).get("data", {})
+        if record.get("date") == date:
+            for row in reversed(record.get("data", [])):
+                fields = row.split()
+                if fields and ("0930" <= fields[0] <= "1130" or "1300" <= fields[0] <= "1500"):
+                    cutoffs.append(fields[0])
+                    break
+            else:
+                missing.append(ticker)
+        else:
+            missing.append(ticker)
+    return {
+        "quote_coverage": len(funds) - len(missing_quotes), "quote_total": len(funds), "quote_missing": missing_quotes,
+        "minute_date": date if cutoffs else None, "minute_time": min(cutoffs, default=None),
+        "minute_coverage": len(cutoffs), "minute_total": len(tickers),
+        "minute_missing": [{"code": t[2:], "name": names.get(t, t)} for t in missing],
+    }
 
 
 class QuoteCache:
     def __init__(self):
         self.values = read_snapshot()
+        self.coverage = coverage(self.values)
         self.lock = Lock()
         self.refreshing = False
         self.revision = 0
@@ -91,28 +137,33 @@ class QuoteCache:
         self.failures = 0
         self.next_check = 0.0
         self.last_minutes = 0.0
+        self.attempted_session = None
+        self.minute_session = None
 
     def snapshot(self, include_quotes):
         with self.lock:
-            if not self.refreshing and monotonic() >= self.next_check:
-                self.refreshing = True
-                self.attempted_at = now().isoformat(timespec="seconds")
-                Thread(target=self.refresh, daemon=True).start()
             when = now()
+            phase = session_phase(when)
+            session = (when.date(), phase)
+            if not self.refreshing and (self.attempted_session != session or monotonic() >= self.next_check):
+                self.refreshing = True
+                self.attempted_at = when.isoformat(timespec="seconds")
+                self.attempted_session = session
+                Thread(target=self.refresh, args=(session,), daemon=True).start()
             quoted = self.values["live-flow"].get("time", "")
-            minutes = self.values["minutes"].get("sh000001", {}).get("data", {}).get("sh000001", {}).get("data", {})
-            minute_rows = minutes.get("data", [])
+            freshness = quote_freshness(quoted, when)
             state = "snapshot" if not self.fetched_at else ("cached" if self.error else "live")
             status = {
                 "state": state,
                 "revision": self.revision,
                 "refreshing": self.refreshing,
-                "stale": state != "live" or quote_stale(quoted, when),
+                "stale": state != "live" or freshness in {"stale", "awaiting"},
+                "session_phase": phase,
+                "quote_freshness": freshness,
                 "trade_date": self.values["live-flow"]["date"],
                 "quote_time": quoted,
                 "turnover_time": self.values["live-turnover"].get("time"),
-                "minute_date": minutes.get("date"),
-                "minute_time": minute_rows[-1].split()[0] if minute_rows else None,
+                **self.coverage,
                 "market_hours": market_hours(when),
                 "checked_at": self.attempted_at,
                 "fetched_at": self.fetched_at,
@@ -121,7 +172,7 @@ class QuoteCache:
             }
             return {**self.values, "_meta": status} if include_quotes else status
 
-    def refresh(self):
+    def refresh(self, session):
         try:
             with self.lock:
                 previous = self.values
@@ -154,7 +205,7 @@ class QuoteCache:
 
                 tickers = ticker_set(turn)
                 change_day = date != previous["live-flow"]["date"]
-                get_minutes = change_day or set(tickers) != set(previous["minutes"]) or monotonic() - last_minute_fetch >= 55 or not self.fetched_at
+                get_minutes = self.minute_session != session or change_day or set(tickers) != set(previous["minutes"]) or monotonic() - last_minute_fetch >= 55 or not self.fetched_at
                 if get_minutes:
                     updated["minutes"] = dict(executor.map(read_resource, minute_jobs(tickers)))
                     for ticker, response in updated["minutes"].items():
@@ -170,14 +221,17 @@ class QuoteCache:
                     if not history_ready(updated["days"], date):
                         raise ValueError("历史基线尚未切换到当前交易日")
 
+            stats = coverage(updated)
             with self.lock:
                 self.values = updated
+                self.coverage = stats
                 self.revision += 1
                 self.fetched_at = now().isoformat(timespec="seconds")
                 self.error = ""
                 self.failures = 0
                 if get_minutes:
                     self.last_minutes = monotonic()
+                    self.minute_session = session
         except Exception as exc:
             with self.lock:
                 self.error = str(exc) or type(exc).__name__

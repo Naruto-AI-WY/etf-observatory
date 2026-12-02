@@ -17,6 +17,8 @@ import shutil
 import sys
 import time
 
+from fund_review import join, observed, published, with_disclosures
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 SITE = "https://dog.etftrack.cc.cd"
@@ -144,6 +146,26 @@ def collect():
         previous = json.loads((DATA / "dashboard.json").read_text(encoding="utf-8")).get("trade_date", "")
         if previous > current:
             raise ValueError("行情源的交易日早于已有快照")
+    archive_path = DATA / "fund-review.json"
+    archive = json.loads(archive_path.read_text(encoding="utf-8")) if archive_path.exists() else {}
+    archive = join(archive, observed(records))
+    # Revisit recent dated disclosures to catch missed closes and partial uploads.
+    # A missing optional backfill should not suppress a fresh, verified daily snapshot.
+    core = {f["code"] for f in records["dashboard"]["etfs"] if f["group"] == "core"}
+    recent = records["flow-overview"].get("recent_dates", [])
+    missing = [day for day in recent if DATE.fullmatch(day) and day != last and
+               not all("reported" in archive.get(day, {}).get(code, {}) for code in core)]
+    def backfill(day):
+        try:
+            _, detail = read_resource((day, api("flow-detail", date=day, v=3), ["date", "items"]))
+            if detail["date"] != day:
+                raise ValueError("返回交易日不符")
+            return published(detail)
+        except (RuntimeError, ValueError, KeyError, TypeError) as exc:
+            print(f"逐只主动买卖历史 {day} 暂未补齐：{exc}", file=sys.stderr)
+            return {}
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        records["fund-review"] = with_disclosures(join(archive, *executor.map(backfill, missing)), records)
     return records
 
 

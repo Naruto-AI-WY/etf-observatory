@@ -15,6 +15,9 @@
   const currentLine='#086b69',previousLine='#687c98';
   const chart=(id,rows,lines,options={})=>TrackerCharts.mount($(id),rows,lines,options);
   let dashboard=D.dashboard, live=D['live-flow'], turnover=D['live-turnover'];
+  const expectedCodes=[...(turnover.expected_codes||turnover.default_codes)];
+  const minuteFeeds=Object.keys(D.minutes||{});
+  let feedMeta=null, basketView;
   const latestStats=D['pool-stats-240'].rows.at(-1);
   let summary=S.snapshotSummary(dashboard,live);
   let liveOptions={},refreshWatch=()=>{},refreshLab=()=>{},serviceInfo='',minuteAsOf='',comparisonAsOf='';
@@ -35,7 +38,9 @@
 
   function updateOverview(){
   $('snapshot-stamp').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
-  $('feed-state').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
+  const tradeDate=document.createElement('time');
+  tradeDate.dateTime=date(summary.date);tradeDate.textContent=tradeDate.dateTime;
+  $('feed-state').replaceChildren((serviceInfo||'本地行情快照')+' · ',tradeDate);
   const coverage=dashboard.latest_share_coverage;
   $('signal-overview').innerHTML='<div class="metrics">'+
     metric('核心池成交额',fmt(summary.amountYi)+' 亿',summary.coreCount+' 只核心 ETF')+
@@ -98,37 +103,94 @@
     chart('volume-chart',v.points.map(p=>({label:p.time,pct:p.pct})),[series('pct','预估量能较前日变化',blue,'%')],{compact:true});
   }
 
+  const fundReview=window.ETFFundReview.mount($('fund-review-body'),D,S);
   const selection=$('turnover-select');
   selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
   const intraFraction=t=>{const [h,m]=t.split(':').map(Number);const n=h*60+m;return Math.min(240,Math.max(0,Math.min(120,n-570))+Math.max(0,n-780))/240;};
+  function contributionTable(view){
+    const host=$('turnover-attribution');
+    const priorScroll=host.querySelector('.tablewrap');
+    const keepFocus=!!priorScroll && document.activeElement===priorScroll;
+    const scrollLeft=priorScroll?.scrollLeft||0,scrollTop=priorScroll?.scrollTop||0;
+    const time=view.latest?.time||'—';
+    const td=(value,color='')=>'<td class="'+color+'">'+value+'</td>';
+    let body='<h3>逐只成交额差值</h3><p class="note">'+esc(date(turnover.date))+' 对比 '+esc(date(view.priorDate)||'—')+' · '+esc(time)+' · 可比 '+view.details.length+'/'+view.expected.length+' 只</p>';
+    if(view.details.length){
+      body+='<div class="tablewrap" role="region" aria-label="逐只成交额贡献，单位为亿元" tabindex="0"><table><thead><tr><th>基金 / 代码</th><th>差值（亿元）</th><th>当日累计</th><th>上日同刻</th></tr></thead><tbody>';
+      for(const f of view.details)body+='<tr>'+td(esc(f.name)+'<small>'+esc(f.code)+'</small>')+td(signed(f.delta,3),cls(f.delta))+td(fmt(f.today,3))+td(fmt(f.prior,3))+'</tr>';
+      body+='</tbody></table></div><p class="note">按差值绝对值排序，金额单位为亿元。合计使用逐只金额的原始精度。</p>';
+    }
+    if(view.missing.length)body+='<p class="missing-funds">未纳入：'+view.missing.map(f=>esc(f.name)+'（'+esc(f.code)+'，'+esc(f.reason)+'）').join('、')+'</p>';
+    host.innerHTML=body;
+    const nextScroll=host.querySelector('.tablewrap');
+    if(nextScroll){
+      nextScroll.scrollLeft=scrollLeft;nextScroll.scrollTop=scrollTop;
+      if(keepFocus)nextScroll.focus({preventScroll:true});
+    }
+  }
+  function updateCoverage(){
+    const minuteTimes=[],minuteMissing=[];
+    const nameFor=ticker=>dashboard.etfs.find(f=>f.tcode===ticker)?.name||(ticker==='sh000001'?'上证指数':ticker);
+    for(const ticker of minuteFeeds){
+      const record=D.minutes?.[ticker]?.data?.[ticker]?.data;
+      const last=record?.date===turnover.date && record.data?.findLast(row=>typeof row==='string'&&/^(?:09[3-5]\d|10[0-5]\d|11[0-2]\d|1130|13[0-5]\d|14[0-5]\d|1500)\s+\S+\s+\S+\s+\d/.test(row));
+      if(last)minuteTimes.push(last.slice(0,4));else minuteMissing.push({name:nameFor(ticker),code:ticker});
+    }
+    const liveCodes=new Set((live.items||[]).filter(f=>f.date===turnover.date&&f.ts).map(f=>f.code));
+    const quoteMissing=feedMeta?.quote_missing??dashboard.etfs.filter(f=>!liveCodes.has(f.code));
+    const missingMinutes=feedMeta?.minute_missing??minuteMissing;
+    const through=feedMeta?.minute_time??minuteTimes.sort()[0];
+    const asOf=through?String(through).replace(/^(\d\d)(\d\d)$/,'$1:$2'):'—';
+    const pool=basketView.details.length+'/'+basketView.expected.length;
+    $('coverage-label').textContent='分时 '+asOf+' · 可比 '+pool+' 只';
+    let html='<p>'+esc(date(feedMeta?.trade_date||turnover.date))+' 报价覆盖 '+(feedMeta?.quote_coverage??liveCodes.size)+'/'+(feedMeta?.quote_total??dashboard.etfs.length)+' 只，分时覆盖 '+(feedMeta?.minute_coverage??minuteTimes.length)+'/'+(feedMeta?.minute_total??minuteFeeds.length)+' 路（含指数）。</p>';
+    html+='<p>分时显示已收到各路行情中最早的截止分钟。热门池按同日、同分钟比较。</p>';
+    function missing(label,rows){
+      return rows.length?'<p>'+label+'：'+rows.map(f=>esc(f.name||f.code)+'（'+esc(f.code)+'）').join('、')+'</p>':'';
+    }
+    html+=missing('缺报价',quoteMissing)+missing('缺分时',missingMinutes)+missing('未参与热门池比较',basketView.missing);
+    if(feedMeta?.minute_fallback?.length)html+=missing('沿用上次分时',feedMeta.minute_fallback);
+    else if(feedMeta?.minute_fallback_count>0)html+='<p>'+esc(feedMeta.minute_fallback_count)+' 路分时沿用上次数据。</p>';
+    $('coverage-detail').innerHTML=html;
+    minuteAsOf=asOf==='—'?'分时数据暂缺':'分时截至 '+date(feedMeta?.minute_date||turnover.date)+' '+asOf+'（北京时间）';
+    if(feedMeta?.minute_fallback_count>0)minuteAsOf+=' · '+feedMeta.minute_fallback_count+' 路分时沿用上次数据';
+  }
   function compare(){
-    const choice=selection.value==='aggregate'?turnover.aggregate:turnover.items.find(x=>x.code===selection.value);
-    const latest=S.turnoverAt(choice.today,choice.previous);
-    const rows=[...new Set([...choice.today,...choice.previous].map(p=>p.time))].sort().map(t=>({label:t,today:choice.today.find(p=>p.time===t)?.amount_yi,prev:choice.previous.find(p=>p.time===t)?.amount_yi}));
-    const prevDate=choice.previous_date||turnover.previous_date;
+    basketView=window.ETFTurnoverAnalysis.analyze(turnover,'aggregate',expectedCodes);
+    selection.options[0].textContent='热门宽基合计（'+basketView.details.length+'只可比）';
+    const view=selection.value==='aggregate'?basketView:window.ETFTurnoverAnalysis.analyze(turnover,selection.value,expectedCodes);
+    const {latest,rows,priorDate:prevDate}=view;
     comparisonAsOf=latest?'累计成交截至 '+date(turnover.date)+' '+latest.time+'（北京时间）':'当前观察对象暂无成交时点';
     const period=(day,time)=>time?[date(day),time].join(' '):'暂无对照时点';
     function stat(label,value,caption,line,color=''){
       return '<div class="turn-stat"><dt>'+(line?'<i aria-hidden="true" class="'+line+'"></i>':'')+label+'</dt><dd class="'+color+'">'+value+(value==='—'?'':'<small>亿</small>')+'</dd><dd class="turn-period">'+esc(caption)+'</dd></div>';
     }
-    $('turnover-meta').innerHTML=latest
-      ? stat('当日累计',fmt(latest.todayYi),period(turnover.date,latest.time),'current')
-        +stat('上日累计',fmt(latest.previousYi),period(prevDate,latest.previousTime),'previous')
-        +stat('成交额差值',signed(latest.deltaYi),latest.deltaPct==null?'暂无可比变动率':'较上日 '+signed(latest.deltaPct,1)+'%','',cls(latest.deltaYi))
-      : '<div class="turn-stat"><dt>累计成交</dt><dd class="turn-period">暂无可比较的成交快照</dd></div>';
+    const expanded=!$('turnover-attribution').hidden;
+    const restoreFocus=document.activeElement?.id==='delta-toggle';
+    const deltaButton='<button type="button" id="delta-toggle" class="delta-toggle" aria-label="查看成交额差值明细" aria-controls="turnover-attribution" aria-expanded="'+expanded+'">成交额差值</button>';
+    $('turnover-meta').innerHTML=stat('当日累计',fmt(latest?.todayYi),period(turnover.date,latest?.time),'current')
+      +stat('上日累计',fmt(latest?.previousYi),period(prevDate,latest?.previousYi!=null?latest.time:null),'previous')
+      +stat(deltaButton,signed(latest?.deltaYi),latest?.deltaPct==null?'暂无可比变动率':'较上日 '+signed(latest.deltaPct,1)+'%','',cls(latest?.deltaYi));
+    $('delta-toggle').onclick=e=>{
+      const panel=$('turnover-attribution');
+      panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+    };
+    if(restoreFocus)$('delta-toggle').focus({preventScroll:true});
+    contributionTable(view);
     chart('turnover-chart',rows,[series('today','当日累计',currentLine,' 亿元',{zero:true,fill:'#e6f3f0'}),series('prev','上日累计',previousLine,' 亿元',{zero:true,dash:true})],{
       title:'两日分时累计成交额对比',inspectionKey:[selection.value,turnover.date,prevDate].join('/'),
       initialIndex:rows.findIndex(r=>r.label===latest?.time),position:r=>intraFraction(r.label),
       ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),
       detail:r=>{
-        const diff=r.today!=null&&r.prev!=null?r.today-r.prev:null;
+        const diff=view.details.length&&r.today!=null&&r.prev!=null?r.today-r.prev:null;
         const pct=diff!=null&&r.prev>0?'（'+signed(100*diff/r.prev,1)+'%）':'';
         return ['当日 '+fmt(r.today)+' 亿','上日 '+fmt(r.prev)+' 亿','差额 '+signed(diff)+' 亿'+pct];
       }
     });
-    const members=selection.value==='aggregate'?turnover.items.filter(x=>turnover.default_codes.includes(x.code)):[choice];
+    const members=view.details;
     $('scope-label').textContent='比较范围 · '+members.length+' 只 ETF';
     $('turnover-foot').innerHTML=members.map(f=>'<li>'+esc(f.name)+'<span>'+esc(f.code)+'</span></li>').join('');
+    updateCoverage();
     setTurnoverDate();
   }
   function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=minute?(minuteAsOf||'分钟行情见各标的时间戳'):comparisonAsOf;}
@@ -209,7 +271,7 @@
   const nav=$('jump-nav'),toggle=$('nav-toggle');
   const groups=[
     ['盘中行情',[['etf-turnover','成交走势'],['etf-monitor','实时监控'],['etf-watchlist','重点基金行情']]],
-    ['资金与份额',[['market-overview','资金概览'],['capital-flow','净申赎估算'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
+    ['资金与份额',[['market-overview','资金概览'],['fund-review','盘后资金复核'],['capital-flow','净申赎估算'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
     ['市场观察',[['market-volume','市场量能预估'],['market-bias','60 日乖离率'],['margin-changes','融资融券余额'],['futures-rank-card','期货多空持仓'],['gold-trends','国际黄金走势']]],
     ['策略研究',[['allocation-index','加仓指数估算'],['national-team-pnl','新增持仓成本与盈亏'],['data-method','策略方法与验算']]]
   ];
@@ -293,27 +355,24 @@
       const old=selection.value;
       selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
       if([...selection.options].some(o=>o.value===old))selection.value=old;
-      compare();refreshLab();refreshWatch();
+      compare();refreshLab();refreshWatch();fundReview.refresh(live);
       if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
     }
     async function refreshOnce(options){
       const payload=await feed.read({...options,revision});
       const meta=payload._meta;
       if(!meta||!['live','cached','snapshot'].includes(meta.state))throw new Error('行情连接异常');
+      feedMeta=meta;
       if(meta.revision!==revision){applyQuotes(payload);revision=meta.revision;}
       const stamp=String(meta.quote_time||'');
       const time=stamp.length===14?stamp.slice(8,10)+':'+stamp.slice(10,12)+':'+stamp.slice(12,14):'—';
       if(meta.state==='live')lastOnlineTime=time;
-      if(/^\d{4}$/.test(meta.minute_time||'')){
-        const through=meta.minute_time.slice(0,2)+':'+meta.minute_time.slice(2);
-        minuteAsOf='分时截至 '+date(meta.minute_date||meta.trade_date)+' '+through+'（北京时间）';
-        if(meta.minute_fallback_count>0)minuteAsOf+=' · '+meta.minute_fallback_count+' 路分时沿用上次数据';
-      }else{minuteAsOf='分时数据暂缺';}
       setTurnoverDate();
       const partial=Number.isInteger(meta.quote_coverage)&&meta.quote_coverage<meta.quote_total?' · 报价覆盖 '+meta.quote_coverage+'/'+meta.quote_total:'';
       const state=meta.state==='snapshot'?'行情快照':meta.stale||meta.state==='cached'?'行情缓存':'联网行情';
-      const session=meta.state==='live'&&!meta.stale&&time>='15:00:00'?' · 已收盘':'';
-      showState(state+(meta.source?' · '+meta.source:'')+session+' · 报价 '+time+partial,meta.state==='live'&&!meta.stale?'live':'cached');
+      const freshnessText={awaiting:'等待本时段报价',stale:'报价滞后',last_session:'最近交易日'};
+      const session=freshnessText[meta.quote_freshness]||(meta.state==='live'&&!meta.stale&&time>='15:00:00'?'已收盘':'');
+      showState(state+(meta.source?' · '+meta.source:'')+(session?' · '+session:'')+' · 报价 '+time+partial,meta.state==='live'&&!meta.stale?'live':'cached');
       return D;
     }
     function refresh(options={}){

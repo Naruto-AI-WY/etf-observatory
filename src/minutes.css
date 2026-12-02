@@ -67,7 +67,7 @@
 .mv-table-tools {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px}
 .mv-swipe-hint b {margin-left:3px;color:var(--mv-accent);font-weight:600}
 .mv-scroll {max-width:100%;overflow-x:auto;border:1px solid var(--mv-line);border-radius:8px;scrollbar-color:#a4b9bf #f1f5f6}
-.mv-scroll table {width:100%;min-width:970px;border-collapse:separate;border-spacing:0;font-size:.87rem;white-space:nowrap}
+.mv-scroll table {width:100%;min-width:1200px;border-collapse:separate;border-spacing:0;font-size:.87rem;white-space:nowrap}
 .mv-scroll td,.mv-scroll th {background:#fff;border:0;border-bottom:1px solid #e4eaed;text-align:right;padding:9px 10px}
 .mv-scroll thead th {
   position:static;background:#eff4f6;color:var(--mv-muted);padding:0 8px;
@@ -87,7 +87,8 @@
 .mv-name {display:block;font-weight:670;line-height:1.35}
 .mv-scroll td small {margin-left:0;color:var(--mv-muted);font-size:.74rem;font-weight:450}
 .mv-mobile-code {display:none}
-.mv-scroll td[data-col="amount"],.mv-scroll td[data-col="ratio"] {font-weight:620}
+.mv-scroll td[data-col="amount"],.mv-scroll td[data-col="ratio"],.mv-scroll td[data-col="recentRatio"] {font-weight:620}
+.mv-window-time {display:block;margin-top:2px;line-height:1.1}
 .mv-cellbar {
   display:block;border-radius:3px;padding:4px 5px;color:var(--mv-accent);
   background:linear-gradient(to left,#d9eeea var(--pct),transparent var(--pct));
@@ -116,10 +117,10 @@
   .mv-values span,.mv-values b {font-size:.72rem}
   .mv-help summary,.mv-members summary {min-height:42px}
   .mv-table-tools {font-size:.74rem}
-  .mv-scroll table {min-width:840px;font-size:.82rem}
+  .mv-scroll table {min-width:1050px;font-size:.82rem}
   .mv-scroll td,.mv-scroll th {padding-inline:7px}
   .mv-scroll th:first-child,.mv-scroll td:first-child {width:100px;min-width:100px;max-width:100px;white-space:normal;padding-inline:8px}
-  .mv-scroll td[data-col="ratio"],.mv-scroll td[data-col="amount"] {min-width:68px}
+  .mv-scroll td[data-col="ratio"],.mv-scroll td[data-col="recentRatio"] {min-width:68px}
   .mv-scroll td[data-col="code"],.mv-scroll th[data-col="code"] {display:none}
   .mv-scroll th button small {font-size:.68rem}
   .mv-mobile-code {display:block}

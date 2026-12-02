@@ -71,38 +71,53 @@
   function windowAmount(points, end) {
     if (!sessions.some(([open,close])=>end-15>=open && end<=close)) return null;
     const startValue=points.get(end-15)?.amountYuan, endValue=points.get(end)?.amountYuan;
-    return Number.isFinite(startValue) && Number.isFinite(endValue) ? endValue-startValue : null;
+    return Number.isFinite(startValue) && Number.isFinite(endValue) && endValue>=startValue ? endValue-startValue : null;
   }
-  function windowStats(today, history, completed) {
+  function windowStats(today, history, completed, recentEnd) {
     let best = null, bestTime = null, longest = 0;
     let streak=0, previousMinute=null;
+    let recentRatio=null, recentAmount=null, recentDays=null;
     for (const minute of completed) {
-      const value=ratio(windowAmount(today,minute),mean(history.map(map=>windowAmount(map,minute))));
+      const amount=windowAmount(today,minute);
+      const peers=amount===null?[]:history.map(map=>windowAmount(map,minute)).filter(Number.isFinite);
+      const value=ratio(amount,mean(peers));
+      if(minute===recentEnd && amount!==null) {
+        recentRatio=value;
+        recentAmount=amount/1e8;
+        recentDays=peers.length;
+      }
       if(value!==null && (best===null || value>best)) {best=value;bestTime=minute;}
       streak=value!==null && value>=2 ? (minute===previousMinute+1 ? streak+1 : 1) : 0;
       longest=Math.max(longest,streak);
       previousMinute=minute;
     }
-    return {best,bestTime,longest};
+    return {best,bestTime,longest,recentEnd,recentRatio,recentAmount,recentDays};
   }
   function readMonitor(D) {
     return Object.entries(monitorList).map(([key,name]) => {
       const {date,points,history,qt}=readTicker(D,key);
-      const earlier=history.filter(day=>day.date<date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4).map(pointsOf).filter(map=>map.has(900));
-      const priorClose=earlier.map(map=>map.get(900)?.amount);
+      const days=new Map(history.filter(day=>/^\d{8}$/.test(day.date) && day.date<date).map(day=>[day.date,day]));
+      const previousDays=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4).map(pointsOf);
+      const earlier=previousDays.filter(map=>map.has(900));
+      const priorClose=earlier.map(map=>map.get(900).amount);
       const minute=slots.findLast(t=>points.has(t));
       const hasQt=Boolean(date && qt[2]===key.slice(2) && /^\d{14}$/.test(qt[30]) && qt[30].startsWith(date));
       const quoteMinute=hasQt ? Number(qt[30].slice(8,10))*60+Number(qt[30].slice(10,12)) : minute;
       const quoteAmount=hasQt ? num(String(qt[35] || '').split('/')[2]) : null;
       const amount=quoteAmount!==null && quoteAmount>=0 ? quoteAmount/1e8 : points.get(minute)?.amount;
       const quoteTime=hasQt ? qt[30].slice(8,14).replace(/^(\d{2})(\d{2})(\d{2})$/,'$1:$2:$3') : minute===undefined ? '—' : clock(minute);
-      const completed=slots.filter(t=>points.has(t) && (t<quoteMinute || (quoteMinute>=900 && t===900)));
+      const completed=slots.filter(t=>points.has(t) && (t<quoteMinute || (t===quoteMinute && (t===690 || t===900))));
       const last=completed.at(-1);
       const price=hasQt&&num(qt[3])>0 ? num(qt[3]) : points.get(minute)?.price;
       const previousClose=hasQt ? num(qt[4]) : null;
-      const s=windowStats(points,earlier,completed);
+      const sessionStart=quoteMinute>=780?780:570;
+      const currentDay=D['live-turnover']?.date||D.dashboard?.trade_date||date;
+      const recentEnd=date===currentDay && last>=sessionStart+15 ? last : null;
+      const s=windowStats(points,earlier,completed,recentEnd);
+      const sameMinute=earlier.map(map=>map.get(last)?.amountYuan).filter(Number.isFinite);
       return {code:key.slice(2),name,date,price,change:price>0&&previousClose>0?(price/previousClose-1)*100:null,
-        amount,yesterday:priorClose[0],average:mean(priorClose),ratio:ratio(points.get(last)?.amountYuan,mean(earlier.map(map=>map.get(last)?.amountYuan))),
+        amount,yesterday:previousDays[0]?.get(900)?.amount,average:mean(priorClose),ratio:ratio(points.get(last)?.amountYuan,mean(sameMinute)),ratioDays:sameMinute.length,
+        recentRatio:s.recentRatio,recentAmount:s.recentAmount,recentDays:s.recentDays,recentEnd:s.recentEnd,
         best:s.best,bestTime:s.bestTime,duration:s.longest,time:quoteTime,
         baselineDays:earlier.length,completedMinute:last,status:minute===undefined?'暂无行情':earlier.length<4?'基线 '+earlier.length+'/4 日':last===900?'已收盘':'分时快照'};
     });
@@ -235,14 +250,29 @@
     return {destroy};
   }
 
-  const columns=[['name','基金名称'],['code','代码'],['ratio','同刻倍数'],['amount','当日成交额','亿元'],['price','现价','元'],['change','涨跌幅'],['yesterday','昨日成交额','亿元'],['average','近4日均额','亿元'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']];
+  const columns=[
+    ['name','基金名称'],['code','代码'],['ratio','同刻倍数','当日累计'],['recentRatio','近15分钟','成交倍数'],
+    ['recentAmount','15分钟成交额','亿元'],['recentDays','窗口基线','有效天数'],
+    ['amount','当日成交额','亿元'],['price','现价','元'],['change','涨跌幅'],['yesterday','昨日成交额','亿元'],
+    ['average','近4日均额','亿元'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']
+  ];
   function cell(row,key) {
-    const v=row[key];if(v==null)return '—';
+    const v=row[key];
+    if(v==null && ['recentRatio','recentAmount','recentDays'].includes(key)){
+      const reason=row.recentEnd===null?'当前时段暂无已完成的 15 分钟窗口':
+        row.recentAmount===null?'窗口端点缺失或累计成交额回退':
+        row.recentDays===0?'缺少同期历史窗口':'同期历史均额为零';
+      return '<span title="'+reason+'" aria-label="'+reason+'">—</span>';
+    }
+    if(v==null)return '—';
     switch(key){
       case 'name':return '<span class="mv-name">'+esc(v)+'</span><small class="mv-mobile-code">'+esc(row.code)+'</small>';
       case 'price':return fmt(v,3);
       case 'change':return '<span class="'+(v<0?'mv-down':v>0?'mv-up':'')+'">'+percent(v)+'</span>';
-      case 'ratio':return fmt(v)+'×';
+      case 'ratio':return '<span title="累计对照基线 '+row.ratioDays+' 天">'+fmt(v)+'×</span>';
+      case 'recentRatio':return fmt(v)+'×';
+      case 'recentAmount':return fmt(v)+'<small class="mv-window-time">'+clock(row.recentEnd-15)+'–'+clock(row.recentEnd)+'</small>';
+      case 'recentDays':return v+' 天';
       case 'best':return fmt(v)+'× <small>'+clock(row.bestTime)+'</small>';
       case 'duration':return v?v+'分':'—';
       case 'status':return '<span class="mv-state">'+esc(v)+'</span>';
@@ -257,8 +287,9 @@
       '<div class="mv-actions"><button type="button" class="mv-refresh">'+(options.refresh?'立即刷新':'重读快照')+'</button>'+(options.refresh?'<button type="button" class="mv-pause">暂停刷新</button>':'')+'</div></div>'+
       '<div class="mv-table-tools"><span>'+rows.length+' 只 ETF</span><span class="mv-swipe-hint" hidden>左右滑动查看更多指标 <b aria-hidden="true">↔</b></span></div>'+
       '<div class="mv-scroll" tabindex="0" role="region" aria-label="ETF 实时行情，可左右滚动"><table aria-label="ETF 实时监控"><thead></thead><tbody></tbody></table></div>'+
-      '<details class="mv-help"><summary>监控指标与计算口径</summary><p>当日成交额取最新报价。同刻倍数将最新已结束分钟的累计成交额与历史同一时刻的平均值比较。前四个交易日中，仅计入有收盘记录的日期。</p>'+
-      '<p>最强15分钟标出相对历史同期放量最多的窗口。最长放量记录窗口倍数连续达到 2 倍的分钟数，午休分段计算。缺少数据的指标显示为破折号。</p></details></div>';
+      '<details class="mv-help"><summary>监控指标与计算口径</summary><p>同刻倍数比较当日累计成交额与历史同一时刻的均值。近 15 分钟倍数比较最新已结束的 15 分钟实际成交额与历史同一时段的均值。表中同时列出该段成交额、起止时刻和有效基线天数。当日成交额取最新报价。</p>'+
+      '<p>基线从最近四个交易日中选取有收盘记录和所需时点的日期。窗口成交额用终点累计额减去起点累计额，午休前后分别计算。每个交易时段满 15 分钟后开始显示；端点缺失、累计额回退或历史均额为零时，相应指标显示为破折号。</p>'+
+      '<p>最强15分钟标出当日成交倍数最高的窗口。最长放量记录窗口倍数连续达到 2 倍的分钟数。</p></details></div>';
     const status=host.querySelector('[role=status]');
     const showStatus=(suffix='')=>{status.textContent=prettyDate(rows.map(r=>r.date).sort().at(-1))+' · '+(options.refresh?(paused?'已暂停':'每15秒刷新'):'本地行情快照')+(suffix?' · '+suffix:'');};
     const thead=host.querySelector('thead');
