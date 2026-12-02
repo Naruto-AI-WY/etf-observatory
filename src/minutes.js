@@ -1,0 +1,265 @@
+(() => {
+  'use strict';
+
+  const monitorList = {
+    sh588000: '科创50ETF华夏', sz159915: '创业板ETF易方达', sz159919: '沪深300ETF嘉实',
+    sh510500: '中证500ETF南方', sh510300: '沪深300ETF华泰柏瑞', sh512100: '中证1000ETF南方',
+    sh563220: 'A500ETF富国', sz159949: '创业板50ETF华安', sz159353: '中证A500ETF景顺',
+    sh510330: '沪深300ETF华夏', sz159977: '创业板ETF天弘', sh510050: '上证50ETF华夏'
+  };
+  const sessions = [[570, 690], [780, 900]];
+  const slots = sessions.flatMap(([a, b]) => Array.from({length: b - a + 1}, (_, i) => i + a));
+  const slotSet = new Set(slots);
+  const activePanels = new WeakMap();
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
+  const fmt = (n, dp = 2) => Number.isFinite(n) ? n.toLocaleString('en-US', {minimumFractionDigits:dp, maximumFractionDigits:dp}) : '—';
+  const num = s => s !== '' && s != null && Number.isFinite(Number(s)) ? Number(s) : null;
+  const clock = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+  const prettyDate = d => /^\d{8}$/.test(d) ? d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6) : '—';
+  const mean = values => values.length && values.every(Number.isFinite) ? values.reduce((a,b) => a+b,0)/values.length : null;
+  const ratio = (a,b) => Number.isFinite(a) && b > 0 ? a/b : null;
+  const percent = n => Number.isFinite(n) ? (n>0?'+':'')+fmt(n)+'%' : '—';
+  function pointsOf(day) {
+    const result = new Map();
+    for (const row of day?.data ?? []) {
+      if (typeof row !== 'string') continue;
+      const [hhmm, price, , amount] = row.trim().split(/\s+/);
+      const minute = Number(hhmm.slice(0,2))*60 + Number(hhmm.slice(2));
+      if (/^\d{4}$/.test(hhmm) && slotSet.has(minute) && num(amount) !== null && Number(amount)>=0) {
+        result.set(minute,{amount:Number(amount)/1e8, amountYuan:Number(amount), price:num(price)});
+      }
+    }
+    return result;
+  }
+  function readTicker(D, code) {
+    const minute = D.minutes?.[code]?.data?.[code];
+    const history = D.days?.[code]?.data?.[code];
+    const today = minute?.data ?? history?.data?.[0];
+    const qt = minute?.qt?.[code] ?? history?.qt?.[code] ?? [];
+    return {date:today?.date || '', points:pointsOf(today), qt, history:history?.data || []};
+  }
+  function readAggregate(D) {
+    const turnover = D['live-turnover'] || {};
+    const members = new Map((turnover.items || []).map(item => [item.tcode,item.name]));
+    for (const [key,name] of Object.entries(monitorList)) members.set(key,name);
+    const series = [...members].map(([key,name]) => ({key,name,...readTicker(D,key)}));
+    const date = String(turnover.date || D.dashboard?.trade_date || series.map(s=>s.date).sort().at(-1) || '');
+    const valid = series.filter(s=>s.date===date && s.points.size);
+    const index = readTicker(D,'sh000001');
+    const points = slots.map((minute,i) => {
+      let amount = 0, cumulative = 0, coverage = 0, increments = 0;
+      for (const s of valid) {
+        const value = s.points.get(minute);
+        if (!value) continue;
+        cumulative += value.amount;
+        coverage++;
+        const prev = i === 0 ? 0 : s.points.get(slots[i-1])?.amount;
+        if (Number.isFinite(prev) && value.amount>=prev) {
+          amount += value.amount-prev;
+          increments++;
+        }
+      }
+      return {minute,amount:increments && increments===valid.length ? amount : null,
+        cumulative:coverage && coverage===valid.length ? cumulative : null,coverage,increments,
+        index:index.date===date ? index.points.get(minute)?.price ?? null : null};
+    });
+    const latest = points.findLast(p=>p.coverage || Number.isFinite(p.index));
+    const indexChange = index.date===date && index.qt[30]?.startsWith(date) ? num(index.qt[32]) : null;
+    return {date,series,valid,points,latest,indexChange};
+  }
+
+  function windowAmount(points, end) {
+    if (!sessions.some(([open,close])=>end-15>=open && end<=close)) return null;
+    const startValue=points.get(end-15)?.amountYuan, endValue=points.get(end)?.amountYuan;
+    return Number.isFinite(startValue) && Number.isFinite(endValue) ? endValue-startValue : null;
+  }
+  function windowStats(today, history, completed) {
+    let best = null, bestTime = null, longest = 0;
+    let streak=0, previousMinute=null;
+    for (const minute of completed) {
+      const value=ratio(windowAmount(today,minute),mean(history.map(map=>windowAmount(map,minute))));
+      if(value!==null && (best===null || value>best)) {best=value;bestTime=minute;}
+      streak=value!==null && value>=2 ? (minute===previousMinute+1 ? streak+1 : 1) : 0;
+      longest=Math.max(longest,streak);
+      previousMinute=minute;
+    }
+    return {best,bestTime,longest};
+  }
+  function readMonitor(D) {
+    return Object.entries(monitorList).map(([key,name]) => {
+      const {date,points,history,qt}=readTicker(D,key);
+      const earlier=history.filter(day=>day.date<date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4).map(pointsOf).filter(map=>map.has(900));
+      const priorClose=earlier.map(map=>map.get(900)?.amount);
+      const minute=slots.findLast(t=>points.has(t));
+      const hasQt=Boolean(date && qt[2]===key.slice(2) && /^\d{14}$/.test(qt[30]) && qt[30].startsWith(date));
+      const quoteMinute=hasQt ? Number(qt[30].slice(8,10))*60+Number(qt[30].slice(10,12)) : minute;
+      const quoteAmount=hasQt ? num(String(qt[35] || '').split('/')[2]) : null;
+      const amount=quoteAmount!==null && quoteAmount>=0 ? quoteAmount/1e8 : points.get(minute)?.amount;
+      const quoteTime=hasQt ? qt[30].slice(8,14).replace(/^(\d{2})(\d{2})(\d{2})$/,'$1:$2:$3') : minute===undefined ? '—' : clock(minute);
+      const completed=slots.filter(t=>points.has(t) && (t<quoteMinute || (quoteMinute>=900 && t===900)));
+      const last=completed.at(-1);
+      const price=hasQt&&num(qt[3])>0 ? num(qt[3]) : points.get(minute)?.price;
+      const previousClose=hasQt ? num(qt[4]) : null;
+      const s=windowStats(points,earlier,completed);
+      return {code:key.slice(2),name,date,price,change:price>0&&previousClose>0?(price/previousClose-1)*100:null,
+        amount,yesterday:priorClose[0],average:mean(priorClose),ratio:ratio(points.get(last)?.amountYuan,mean(earlier.map(map=>map.get(last)?.amountYuan))),
+        best:s.best,bestTime:s.bestTime,duration:s.longest,time:quoteTime,
+        baselineDays:earlier.length,completedMinute:last,status:minute===undefined?'暂无行情':earlier.length<4?'基线 '+earlier.length+'/4 日':last===900?'已收盘':'分时快照'};
+    });
+  }
+
+  function drawMinuteChart(svg, model, selected) {
+    const W=Math.max(280, svg.getBoundingClientRect().width || 900), H=W<550?222:260;
+    const left=W<550?33:52,right=W<550?39:57,top=24,bottom=H-28, width=W-left-right;
+    const x=i=>left+width*i/(slots.length-1);
+    const present=model.points.filter(p=>Number.isFinite(p.amount));
+    const indexes=model.points.filter(p=>Number.isFinite(p.index));
+    const cumulative=model.points.map(p=>p.cumulative).filter(Number.isFinite);
+    const peak=present.reduce((a,b)=>!a||a.amount<b.amount?b:a,null);
+    const peakIndex=indexes.reduce((a,b)=>!a||a.index<b.index?b:a,null);
+    const lowIndex=indexes.reduce((a,b)=>!a||a.index>b.index?b:a,null);
+    const maxAmount=Math.max(1,Math.ceil((peak?.amount||1)*1.1));
+    const span=Math.max(1,(peakIndex?.index||0)-(lowIndex?.index||0));
+    const idxLo=(lowIndex?.index||0)-span*.15,idxHi=(peakIndex?.index||1)+span*.15;
+    const maxCum=Math.max(1,...cumulative)*1.06;
+    const y=(v,min,max)=>bottom-(v-min)/(max-min)*(bottom-top);
+    const parts=[];
+    const label=(xp,yp,t,anchor='start',color='#6f807b')=>'<text x="'+xp+'" y="'+yp+'" text-anchor="'+anchor+'" fill="'+color+'">'+esc(t)+'</text>';
+    for(let i=0;i<=3;i++){
+      const yt=bottom-(bottom-top)*i/3;
+      parts.push('<line x1="'+left+'" y1="'+yt+'" x2="'+(W-right)+'" y2="'+yt+'" stroke="#e3eae6"/>',
+        label(left-7,yt+3,fmt(maxAmount*i/3,1),'end'),label(W-right+6,yt+3,fmt(idxLo+(idxHi-idxLo)*i/3,0)));
+    }
+    [[0,'09:30'],[60,'10:30'],[120,'11:30 / 13:00'],[181,'14:00'],[241,'15:00']].forEach(([i,t])=>{
+      parts.push(label(x(i),H-4,t,i===0?'start':i===241?'end':'middle'));
+    });
+    const barWidth=Math.max(0.7,width/slots.length*.77);
+    for(const [i,p] of model.points.entries()) if(Number.isFinite(p.amount)) {
+      const yv=y(p.amount,0,maxAmount);
+      parts.push('<rect x="'+(x(i)-barWidth/2)+'" y="'+yv+'" width="'+barWidth+'" height="'+Math.max(0,bottom-yv)+'" fill="#90aed3"/>');
+    }
+    for(const [key,min,max,color] of [['cumulative',0,maxCum,'#536f62'],['index',idxLo,idxHi,'#cf651c']]) {
+      let path='',restart=true;
+      for(const [i,p] of model.points.entries()) {
+        if(!Number.isFinite(p[key])) {restart=true;continue;}
+        path+=(restart?'M':'L')+x(i).toFixed(2)+' '+y(p[key],min,max).toFixed(2)+' ';
+        restart=false;
+      }
+      parts.push('<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>');
+    }
+    for(const [p,key,t,min,max,color] of [[peak,'amount','峰值',0,maxAmount,'#c44b42'],[peakIndex,'index','最高',idxLo,idxHi,'#c44b42'],[lowIndex,'index','最低',idxLo,idxHi,'#218163']]) {
+      if(!p) continue;
+      const xp=x(slots.indexOf(p.minute)),yp=y(p[key],min,max);
+      const txt=t+' '+(key==='amount'?clock(p.minute)+' ':'')+fmt(p[key])+(key==='amount'?' 亿':'');
+      const anchor=xp>W-right-65?'end':xp<left+60?'start':'middle';
+      const compactHigh=W<550 && t==='最高';
+      const labelY=t==='最低'||compactHigh?Math.min(bottom-2,yp+16):Math.max(12,yp-8);
+      parts.push('<circle cx="'+xp+'" cy="'+yp+'" r="3" fill="'+color+'"/>',label(xp,labelY,txt,anchor,color));
+    }
+    parts.push('<line class="mv-cursor" x1="'+x(selected)+'" x2="'+x(selected)+'" y1="'+top+'" y2="'+bottom+'" stroke="#698778" stroke-dasharray="3 3" visibility="hidden"/>');
+    svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    svg.style.height=H+'px';
+    svg.innerHTML=parts.join('');
+    return {x,left,width};
+  }
+  function startPanel(host) {
+    if(typeof host==='string') host=document.querySelector(host);
+    if(!host) throw new TypeError('缺少渲染容器');
+    activePanels.get(host)?.();
+    const disposers=[];
+    function destroy() {disposers.splice(0).forEach(fn=>fn());}
+    activePanels.set(host,destroy);
+    return {host,disposers,destroy};
+  }
+  function renderMinutePanel(target,D,options={}) {
+    const {host,disposers,destroy}=startPanel(target);
+    let data=D, resize, removed=false;
+    const paint = () => {
+      resize?.disconnect();
+      const m=readAggregate(data);
+      const available=m.valid.length,total=m.series.length;
+      const latest=m.latest;
+      const lastAmount=latest?.cumulative;
+      host.innerHTML='<div class="mv-minutes"><div class="mv-info"><small>'+prettyDate(m.date)+' · 两组名单去重 '+total+' 只 · 当日分时可用 '+available+'/'+total+' 只</small><strong>累计 '+fmt(lastAmount)+' 亿 · 上证 '+fmt(latest?.index)+'（'+percent(m.indexChange)+'）</strong><button type="button" class="mv-reload">'+(options.refresh?'刷新':'重读快照')+'</button></div><details class="mv-members"><summary>查看 '+total+' 只 ETF 名单</summary><div>'+m.series.map(s=>'<span>'+esc(s.name)+' <small>'+esc(s.key.slice(2))+(s.date!==m.date||!s.points.size?' · 缺数据':'')+'</small></span>').join('')+'</div></details><div class="mv-legend"><span><i></i>每分钟成交额 · 左轴</span><span><i></i>上证指数 · 右轴</span><span><i></i>累计成交额 · 独立尺度</span></div><svg class="mv-plot" role="img" tabindex="0" aria-label="每分钟成交额和上证指数。用左右方向键查看相邻时点"></svg><div class="mv-detail" aria-live="polite"></div><details class="mv-help"><summary>图表怎么看？ETF 范围是什么？</summary><p>两组 ETF 名单按代码去重。柱高为相邻交易分钟累计成交额之差，开盘首柱包含竞价。指数与累计成交额各用独立尺度。分钟缺失或累计值回退时，该分钟柱留空。</p><p>成交额反映交易活跃度，无法据此识别交易账户。</p></details></div>';
+      const svg=host.querySelector('svg'), detail=host.querySelector('.mv-detail');
+      let selected=latest ? slots.indexOf(latest.minute) : 0, layout;
+      const write=(i,cursor=true)=>{
+        selected=Math.min(slots.length-1,Math.max(0,i));
+        const p=m.points[selected];
+        detail.textContent=prettyDate(m.date)+' '+clock(p.minute)+' · 分钟成交 '+fmt(p.amount)+' 亿 · 累计成交 '+fmt(p.cumulative)+' 亿 · 上证指数 '+fmt(p.index)+' 点'+(p.increments<total?' · 分钟覆盖 '+p.increments+'/'+total+' 只':'');
+        const marker=svg.querySelector('.mv-cursor');
+        if(marker&&layout){marker.setAttribute('x1',layout.x(selected));marker.setAttribute('x2',layout.x(selected));marker.setAttribute('visibility',cursor?'visible':'hidden');}
+      };
+      const redraw=()=>{layout=drawMinuteChart(svg,m,selected);write(selected,false);};
+      redraw();
+      resize=new ResizeObserver(redraw);
+      resize.observe(host);
+      function selectPoint(e){const r=svg.getBoundingClientRect();if(r.width>0)write(Math.round((e.clientX-r.left-layout.left)/layout.width*(slots.length-1)));}
+      svg.onpointermove=selectPoint;svg.onpointerdown=selectPoint;
+      svg.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();write(e.key==='Home'?0:e.key==='End'?slots.length-1:selected+(e.key==='ArrowRight'?1:-1));}};
+      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh()||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
+    };
+    paint();disposers.push(()=>{removed=true;resize?.disconnect();});
+    return {destroy};
+  }
+
+  const columns=[['name','名称'],['code','代码'],['price','现价'],['change','涨跌幅'],['amount','当日成交额(亿)'],['yesterday','昨日成交额(亿)'],['average','近4日均额(亿)'],['ratio','同刻倍数'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']];
+  function cell(row,key) {
+    const v=row[key];if(v==null)return '—';
+    switch(key){
+      case 'price':return fmt(v,3);
+      case 'change':return '<span class="'+(v<0?'mv-down':v>0?'mv-up':'')+'">'+percent(v)+'</span>';
+      case 'ratio':return fmt(v)+'×';
+      case 'best':return '<small>'+clock(row.bestTime)+'</small> '+fmt(v)+'×';
+      case 'duration':return v?v+'分':'—';
+      case 'status':return '<span class="mv-state">'+esc(v)+'</span>';
+      case 'amount':case 'yesterday':case 'average':return fmt(v);
+      default:return esc(v);
+    }
+  }
+  function renderMonitor(target,D,options={}) {
+    const {host,disposers,destroy}=startPanel(target);
+    let data=D,rows=readMonitor(data),sort='ratio',dir=-1,paused=false,busy=false,removed=false;
+    host.innerHTML='<div class="mv-monitor"><div class="mv-head"><h3>ETF实时监控</h3><div><small role="status"></small><button type="button" class="mv-refresh">'+(options.refresh?'立即刷新':'重读快照')+'</button>'+(options.refresh?'<button type="button" class="mv-pause">暂停刷新</button>':'')+'</div></div><details class="mv-help"><summary>ETF 实时监控怎么看？</summary><p>同刻倍数对比最新已结束分钟与历史同一时刻的平均累计成交额。前四个交易日中，仅计入有收盘记录的日期。最强15分钟标出相对历史同期放量最多的窗口；最长放量记录连续达到 2 倍的分钟数，午休分段计算。</p></details><div class="mv-scroll" tabindex="0" role="region" aria-label="ETF 实时行情，可左右滚动"><table><thead></thead><tbody></tbody></table></div><p class="mv-note">当日成交额取最新报价，同刻倍数按已结束分钟与此前最多4个完整交易日对比。最强15分钟比较同一交易时段两个端点间的成交额，最长放量记录窗口倍数连续达到2倍的分钟数。缺少数据的指标留空。手机可左右滑动表格。</p></div>';
+    const status=host.querySelector('[role=status]');
+    const showStatus=(suffix='')=>{status.textContent=prettyDate(rows.map(r=>r.date).sort().at(-1))+' · '+(options.refresh?(paused?'已暂停':'每15秒刷新'):'本地行情快照')+(suffix?' · '+suffix:'');};
+    function paint(){
+      const ordered=[...rows].sort((a,b)=>{
+        const av=a[sort],bv=b[sort];
+        if(av==null||bv==null)return av==null?(bv==null?0:1):-1;
+        return dir*(typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'zh'));
+      });
+      const max=Math.max(0,...rows.map(r=>Math.abs(num(r[sort])||0)));
+      host.querySelector('thead').innerHTML='<tr>'+columns.map(([key,t])=>{
+        if(['name','time','status'].includes(key))return '<th scope="col">'+t+'</th>';
+        return '<th scope="col"'+(sort===key?' aria-sort="'+(dir<0?'descending':'ascending')+'"':'')+'><button type="button" data-order="'+key+'">'+t+(sort===key?(dir<0?' ▾':' ▴'):'')+'</button></th>';
+      }).join('')+'</tr>';
+      host.querySelector('tbody').innerHTML=ordered.map(row=>'<tr>'+columns.map(([key])=>{
+        const value=row[key], pct=key===sort&&typeof value==='number'&&max ? 100*Math.abs(value)/max : null;
+        return '<td>'+(pct!==null?'<span class="mv-cellbar" style="--pct:'+pct.toFixed(1)+'%">'+cell(row,key)+'</span>':cell(row,key))+'</td>';
+      }).join('')+'</tr>').join('');
+    }
+    host.querySelector('thead').onclick=e=>{
+      const button=e.target.closest('button[data-order]');if(!button)return;
+      const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paint();
+    };
+    const refresh=async()=>{
+      if(busy||removed)return;busy=true;
+      const b=host.querySelector('.mv-refresh');b.disabled=true;
+      try{if(options.refresh)data=await options.refresh()||data;if(!removed){rows=readMonitor(data);paint();showStatus('已重新读取');}}
+      catch{if(!removed)showStatus('更新失败，保留上次数据');}
+      finally{busy=false;if(!removed)b.disabled=false;}
+    };
+    host.querySelector('.mv-refresh').onclick=refresh;
+    if(options.refresh){
+      host.querySelector('.mv-pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'恢复刷新':'暂停刷新';showStatus();};
+      const timer=setInterval(()=>{if(!document.hidden&&!paused&&host.isConnected)refresh();},15000);
+      const onVisible=()=>{if(!document.hidden&&!paused&&host.isConnected)refresh();};
+      document.addEventListener('visibilitychange',onVisible);
+      disposers.push(()=>{clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);});
+    }
+    showStatus();paint();disposers.push(()=>{removed=true;});
+    return {destroy};
+  }
+  window.MinuteViews={renderMinutePanel,renderMonitor,readAggregate,readMonitor};
+})();

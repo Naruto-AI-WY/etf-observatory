@@ -1,0 +1,137 @@
+{
+  "entry": "/#etf-turnover",
+  "states": [
+    "本地行情快照 · 2026-12-02",
+    "联网行情 · 行情 16:15 · 2026-12-02"
+  ],
+  "statuses": [
+    {
+      "state": "live",
+      "revision": 1,
+      "refreshing": false,
+      "stale": false,
+      "trade_date": "20261202",
+      "quote_time": "20261202161500",
+      "turnover_time": "15:00",
+      "minute_date": "20261202",
+      "minute_time": "1500",
+      "market_hours": false,
+      "checked_at": "2026-12-02T20:44:38+08:00",
+      "fetched_at": "2026-12-02T20:44:44+08:00",
+      "next_poll_seconds": 265,
+      "error": null
+    },
+    {
+      "state": "live",
+      "revision": 1,
+      "refreshing": false,
+      "stale": false,
+      "trade_date": "20261202",
+      "quote_time": "20261202161500",
+      "turnover_time": "15:00",
+      "minute_date": "20261202",
+      "minute_time": "1500",
+      "market_hours": false,
+      "checked_at": "2026-12-02T20:44:38+08:00",
+      "fetched_at": "2026-12-02T20:44:44+08:00",
+      "next_poll_seconds": 265,
+      "error": null
+    },
+    {
+      "state": "live",
+      "revision": 1,
+      "refreshing": false,
+      "stale": false,
+      "trade_date": "20261202",
+      "quote_time": "20261202161500",
+      "turnover_time": "15:00",
+      "minute_date": "20261202",
+      "minute_time": "1500",
+      "market_hours": false,
+      "checked_at": "2026-12-02T20:44:38+08:00",
+      "fetched_at": "2026-12-02T20:44:44+08:00",
+      "next_poll_seconds": 265,
+      "error": null
+    },
+    {
+      "state": "live",
+      "revision": 1,
+      "refreshing": false,
+      "stale": false,
+      "trade_date": "20261202",
+      "quote_time": "20261202161500",
+      "turnover_time": "15:00",
+      "minute_date": "20261202",
+      "minute_time": "1500",
+      "market_hours": false,
+      "checked_at": "2026-12-02T20:44:38+08:00",
+      "fetched_at": "2026-12-02T20:44:44+08:00",
+      "next_poll_seconds": 265,
+      "error": null
+    }
+  ],
+  "errors": [],
+  "failed": [],
+  "shots": {},
+  "checks": {
+    "liveControls": {
+      "ok": true,
+      "details": {
+        "paused": "2026-12-02 · 已暂停",
+        "resume": "2026-12-02 · 每15秒刷新"
+      }
+    },
+    "stateUpdate": {
+      "ok": true,
+      "details": {
+        "overview": "联网行情 · 行情 16:15 · 2026-12-02",
+        "turnover": "联网行情 · 行情 16:15 · 累计成交 2026-12-02 15:00"
+      }
+    },
+    "liveMinute": {
+      "ok": true,
+      "details": {
+        "info": "2026-12-02 · 两组名单去重 14 只 · 当日分时可用 14/14 只\n累计 567.94 亿 · 上证 3,667.76（+0.40%）\n刷新",
+        "date": "联网行情 · 行情 16:15 · 分钟行情见各标的时间戳"
+      }
+    },
+    "liveMetrics": {
+      "ok": true,
+      "details": {
+        "state": {
+          "state": "live",
+          "revision": 1,
+          "refreshing": false,
+          "stale": false,
+          "trade_date": "20261202",
+          "quote_time": "20261202161500",
+          "turnover_time": "15:00",
+          "minute_date": "20261202",
+          "minute_time": "1500",
+          "market_hours": false,
+          "checked_at": "2026-12-02T20:44:38+08:00",
+          "fetched_at": "2026-12-02T20:44:44+08:00",
+          "next_poll_seconds": 264,
+          "error": null
+        },
+        "stateLabel": "联网行情 · 行情 16:15 · 2026-12-02",
+        "code": "510300",
+        "expectedAmount": 43.02,
+        "labFirst": "行情日期 2026-12-02　·　成交 43.0200 亿元　·　外盘 3,927,689 手　·　内盘 6,434,883 手\n\n估算买入\n16.3057 亿\n成交额 × 外盘占比\n估算卖出\n26.7143 亿\n成交额 × 内盘占比\n净额与方向\n-10.4086 亿\n明显偏卖",
+        "labSecond": "行情日期 2026-12-02　·　成交 30.6026 亿元　·　外盘 5,312,213 手　·　内盘 2,269,326 手\n\n估算买入\n21.4426 亿\n成交额",
+        "overview": "核心池成交额\n860.68 亿\n34 只核心 ETF\n估算主动买入\n439.06 亿\n按外盘手数占比拆分\n估算主动卖出\n421.62 亿\n按内盘手数占比拆分\n主动净额占比\n+2.03%\n买卖接近\n成交额 / 20 日基线\n0.89×\n规模加权涨跌 +0.45%\n暂未看到明显介入迹象估算净方向 +17.44 亿元。成交方向只能描述市场交易，账户身份无法由此识别。\n\n2026-12-02 当日份额披露覆盖 0/34，本地份额历史截至 2026-12-01。"
+      }
+    },
+    "compare": {
+      "ok": true,
+      "details": {
+        "summary": "今日 43.00 亿\n上一交易日 15:00 75.19 亿\n较上一交易日 -32.19 亿",
+        "date": "联网行情 · 行情 16:15 · 累计成交 2026-12-02 15:00"
+      }
+    },
+    "runtime": {
+      "ok": true,
+      "details": "no failed requests or browser errors"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+/data/.refresh.lock
+/.etf-refresh-*/
+/index.html.tmp
+/verification/strategy-recheck.json

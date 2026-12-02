@@ -1,0 +1,127 @@
+{
+  "10:15 unfinished minute excluded": {
+    "ratio": 2.2,
+    "best": 3,
+    "duration": 1,
+    "completedMinute": 614,
+    "baselineDays": 4
+  },
+  "three full days out of four": {
+    "ratio": 2.2,
+    "best": 3,
+    "duration": 1,
+    "completedMinute": 614,
+    "baselineDays": 3
+  },
+  "missing interior minutes do not invalidate endpoints": {
+    "ratio": 2.2,
+    "best": 3,
+    "duration": 1,
+    "completedMinute": 614,
+    "baselineDays": 4
+  },
+  "lunch splits duration into separate runs": {
+    "ratio": 3,
+    "best": 3,
+    "duration": 2,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "before market open": {
+    "ratio": null,
+    "best": null,
+    "duration": 0,
+    "baselineDays": 4
+  },
+  "missing quote notional uses minute amount": {
+    "ratio": 2.2,
+    "best": 3,
+    "duration": 1,
+    "completedMinute": 614,
+    "baselineDays": 4
+  },
+  "close sh510050": {
+    "ratio": 0.6998385691870354,
+    "best": 1.4603511790878754,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh510300": {
+    "ratio": 0.47110934464916576,
+    "best": 0.8809939118075216,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh510330": {
+    "ratio": 0.6011053392907714,
+    "best": 1.5405021485688646,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh510500": {
+    "ratio": 0.6037750623843943,
+    "best": 1.13638675712725,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh512100": {
+    "ratio": 0.8780196500019398,
+    "best": 6.167330125794595,
+    "duration": 8,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh563220": {
+    "ratio": 0.7167945544274446,
+    "best": 11.599129273887828,
+    "duration": 21,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sh588000": {
+    "ratio": 0.8145070162369824,
+    "best": 1.2467715778632742,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sz159353": {
+    "ratio": 1.2822613923749049,
+    "best": 3.51375395894561,
+    "duration": 28,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sz159915": {
+    "ratio": 0.884026525992747,
+    "best": 2.4550196045561097,
+    "duration": 6,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sz159919": {
+    "ratio": 0.7016505322233659,
+    "best": 1.6640735427422737,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sz159949": {
+    "ratio": 0.6562841730743414,
+    "best": 1.500041965086342,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  },
+  "close sz159977": {
+    "ratio": 0.6792164553786326,
+    "best": 1.2764920366616896,
+    "duration": 0,
+    "completedMinute": 900,
+    "baselineDays": 4
+  }
+}

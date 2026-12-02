@@ -1,0 +1,790 @@
+{
+  "passed": true,
+  "sections": 29,
+  "passedSections": 29,
+  "observations": 3695,
+  "dates": {
+    "live": "20261202",
+    "confirmedShares": "20261201",
+    "comparison": [
+      "20261201",
+      "20261202"
+    ]
+  },
+  "summary": {
+    "date": "20261202",
+    "coreCount": 34,
+    "amountYi": 860.6776999999997,
+    "avg20Yi": 971.1547423770421,
+    "progress": 1,
+    "multiple": 0.886241566295981,
+    "weightedPct": 0.4499253118905167,
+    "buyYi": 439.0577073816885,
+    "sellYi": 421.61999261831176,
+    "netYi": 17.437714763376732,
+    "netPct": 2.026044681229308,
+    "direction": "买卖接近",
+    "activity": "暂未看到明显介入迹象",
+    "flowCoverage": 34,
+    "baselineCoverage": 34,
+    "shortestHistory": 20
+  },
+  "closeComparison": {
+    "time": "15:00",
+    "previousTime": "15:00",
+    "todayYi": 534.220578,
+    "previousYi": 569.148769,
+    "deltaYi": -34.92819099999997,
+    "deltaPct": -6.136917604402298
+  },
+  "confirmedSubscriptionYi": 12.022261999999888,
+  "pnlByRound": {
+    "924": {
+      "from": "20240101",
+      "through": "20251231",
+      "dates": 485,
+      "latest": {
+        "date": "20251231",
+        "fundCount": 34,
+        "totalSharesYi": 7810.690100000001,
+        "heldYi": 4736.3317,
+        "costYi": 10900.794236158788,
+        "marketYi": 13753.6154063,
+        "floatingYi": 2852.8211701412106,
+        "realizedYi": 1497.141445058789,
+        "returnPct": 26.170764334567284
+      }
+    },
+    "this": {
+      "from": "20260701",
+      "through": "20261201",
+      "dates": 104,
+      "latest": {
+        "date": "20261201",
+        "fundCount": 34,
+        "totalSharesYi": 6540.516100000001,
+        "heldYi": 3948.4270000000006,
+        "costYi": 9931.785849756023,
+        "marketYi": 9767.519513,
+        "floatingYi": -164.26633675602568,
+        "realizedYi": -106.34242124397436,
+        "returnPct": -1.653945617041883
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "主动买入",
+      "inputs": "live-flow.items 的 amount_yi / outer_lots / inner_lots，dashboard 的核心篮子名单",
+      "reference": "live-flow.buy_yi",
+      "unit": "亿元",
+      "tolerance": 0.00005,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0.00000738168847647,
+      "worst": {
+        "key": "20261202",
+        "calculated": 439.0577073816885,
+        "expected": 439.0577,
+        "delta": 0.000007381688476471027,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 439.0577073816885,
+        "expected": 439.0577,
+        "delta": 0.000007381688476471027,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "主动卖出",
+      "inputs": "live-flow.items 的 amount_yi / outer_lots / inner_lots，dashboard 的核心篮子名单",
+      "reference": "live-flow.sell_yi",
+      "unit": "亿元",
+      "tolerance": 0.00005,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0.0000073816882491,
+      "worst": {
+        "key": "20261202",
+        "calculated": 421.61999261831176,
+        "expected": 421.62,
+        "delta": -0.000007381688249097351,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 421.61999261831176,
+        "expected": 421.62,
+        "delta": -0.000007381688249097351,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "主动净额",
+      "inputs": "live-flow.items 的 amount_yi / outer_lots / inner_lots，dashboard 的核心篮子名单",
+      "reference": "live-flow.net_yi",
+      "unit": "亿元",
+      "tolerance": 0.00005,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0.0000147633767327,
+      "worst": {
+        "key": "20261202",
+        "calculated": 17.437714763376732,
+        "expected": 17.4377,
+        "delta": 0.000014763376732673805,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 17.437714763376732,
+        "expected": 17.4377,
+        "delta": 0.000014763376732673805,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "核心篮子成交合计",
+      "inputs": "live-flow.items 的 amount_yi / outer_lots / inner_lots，dashboard 的核心篮子名单",
+      "reference": "live-flow.amount_yi",
+      "unit": "亿元",
+      "tolerance": 0.00005,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 2.27373675443e-13,
+      "worst": {
+        "key": "20261202",
+        "calculated": 860.6776999999997,
+        "expected": 860.6777,
+        "delta": -2.2737367544323206e-13,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 860.6776999999997,
+        "expected": 860.6777,
+        "delta": -2.2737367544323206e-13,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "不含当日的历史20日基线",
+      "inputs": "dashboard.etfs[].hist、实时行情、规模与交易时点",
+      "reference": "dashboard.summary.avg20_yi",
+      "unit": "亿元",
+      "tolerance": 1e-9,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "20261202",
+        "calculated": 971.1547423770421,
+        "expected": 971.1547423770421,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 971.1547423770421,
+        "expected": 971.1547423770421,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "按交易时间调整的倍量",
+      "inputs": "dashboard.etfs[].hist、实时行情、规模与交易时点",
+      "reference": "dashboard.summary.ratio",
+      "unit": "倍",
+      "tolerance": 1e-9,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "20261202",
+        "calculated": 0.886241566295981,
+        "expected": 0.886241566295981,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 0.886241566295981,
+        "expected": 0.886241566295981,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "规模加权涨跌幅",
+      "inputs": "dashboard.etfs[].hist、实时行情、规模与交易时点",
+      "reference": "dashboard.summary.weighted_pct",
+      "unit": "百分点",
+      "tolerance": 1e-9,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "20261202",
+        "calculated": 0.4499253118905167,
+        "expected": 0.4499253118905167,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 0.4499253118905167,
+        "expected": 0.4499253118905167,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "收盘时段进度",
+      "inputs": "dashboard.etfs[].hist、实时行情、规模与交易时点",
+      "reference": "dashboard.summary.progress",
+      "unit": "比例",
+      "tolerance": 1e-9,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "20261202",
+        "calculated": 1,
+        "expected": 1,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": 1,
+        "expected": 1,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "按逐只份额差与收盘价重算净申赎",
+      "inputs": "funds 中 20261201 与上一交易日的份额及当日收盘价",
+      "reference": "flow-detail-20261201.items 的申购估算减赎回估算",
+      "unit": "亿元",
+      "tolerance": 1e-8,
+      "count": 34,
+      "pass": true,
+      "maxAbsDifference": 2.16715534407e-13,
+      "worst": {
+        "key": "510300",
+        "calculated": 18.266328000000218,
+        "expected": 18.266328,
+        "delta": 2.1671553440683056e-13,
+        "pass": true
+      },
+      "last": {
+        "key": "588080",
+        "calculated": 31.31981999999999,
+        "expected": 31.319820000000004,
+        "delta": -1.4210854715202004e-14,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "核心篮子净申赎合计",
+      "inputs": "逐只基金净申赎估算求和",
+      "reference": "flow-overview.metrics.latest",
+      "unit": "亿元",
+      "tolerance": 1e-8,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 1.20792265079e-13,
+      "worst": {
+        "key": "20261201",
+        "calculated": 12.022261999999888,
+        "expected": 12.022262000000008,
+        "delta": -1.2079226507921703e-13,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": 12.022261999999888,
+        "expected": 12.022262000000008,
+        "delta": -1.2079226507921703e-13,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "两日五分钟合计曲线 · 当日",
+      "inputs": "live-turnover.items 中同刻各只基金各自成交额",
+      "reference": "live-turnover.aggregate.today",
+      "unit": "亿元",
+      "tolerance": 0.00001,
+      "count": 48,
+      "pass": true,
+      "maxAbsDifference": 1.13686837722e-13,
+      "worst": {
+        "key": "14:20",
+        "calculated": 426.30400100000014,
+        "expected": 426.304001,
+        "delta": 1.1368683772161603e-13,
+        "pass": true
+      },
+      "last": {
+        "key": "15:00",
+        "calculated": 534.220578,
+        "expected": 534.220578,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "两日五分钟合计曲线 · 前日",
+      "inputs": "live-turnover.items 中同刻各只基金各自成交额",
+      "reference": "live-turnover.aggregate.previous",
+      "unit": "亿元",
+      "tolerance": 0.00001,
+      "count": 48,
+      "pass": true,
+      "maxAbsDifference": 1.13686837722e-13,
+      "worst": {
+        "key": "13:55",
+        "calculated": 363.4984240000001,
+        "expected": 363.498424,
+        "delta": 1.1368683772161603e-13,
+        "pass": true
+      },
+      "last": {
+        "key": "15:00",
+        "calculated": 569.148769,
+        "expected": 569.148769,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "累计成交收盘差额",
+      "inputs": "aggregate 两组已验证的累计曲线",
+      "reference": "两日15:00末点差额",
+      "unit": "亿元",
+      "tolerance": 1e-8,
+      "count": 1,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "20261202",
+        "calculated": -34.92819099999997,
+        "expected": -34.92819099999997,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "20261202",
+        "calculated": -34.92819099999997,
+        "expected": -34.92819099999997,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · costYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].cost_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 0.0000630642334727,
+      "worst": {
+        "key": "20261119",
+        "calculated": 8155.966663064233,
+        "expected": 8155.9666,
+        "delta": 0.00006306423347268719,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": 9931.785849756023,
+        "expected": 9931.7858,
+        "delta": 0.00004975602314516436,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · marketYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].market_value_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 0.0000619999991613,
+      "worst": {
+        "key": "20261125",
+        "calculated": 8631.005962,
+        "expected": 8631.0059,
+        "delta": 0.00006199999916134402,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": 9767.519513,
+        "expected": 9767.5195,
+        "delta": 0.000012999998943996616,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · realizedYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].realized_pnl_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 0.000050339786867,
+      "worst": {
+        "key": "20261120",
+        "calculated": -86.83174966021313,
+        "expected": -86.8318,
+        "delta": 0.000050339786866970826,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": -106.34242124397436,
+        "expected": -106.3424,
+        "delta": -0.00002124397435920855,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · floatingYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].floating_pnl_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 0.0000497803702686,
+      "worst": {
+        "key": "20260804",
+        "calculated": -61.08235021962973,
+        "expected": -61.0824,
+        "delta": 0.00004978037026859283,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": -164.26633675602568,
+        "expected": -164.2663,
+        "delta": -0.00003675602567909664,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · heldYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].shares_yi",
+      "unit": "亿份",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 1.36424205266e-12,
+      "worst": {
+        "key": "20261120",
+        "calculated": 3636.1449999999986,
+        "expected": 3636.145,
+        "delta": -1.3642420526593924e-12,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": 3948.4270000000006,
+        "expected": 3948.427,
+        "delta": 4.547473508864641e-13,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 this · returnPct",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-this.points[].return_pct",
+      "unit": "百分点",
+      "tolerance": 0.001,
+      "count": 104,
+      "pass": true,
+      "maxAbsDifference": 0.000499951138585,
+      "worst": {
+        "key": "20260820",
+        "calculated": -0.9445000488614154,
+        "expected": -0.945,
+        "delta": 0.0004999511385845867,
+        "pass": true
+      },
+      "last": {
+        "key": "20261201",
+        "calculated": -1.653945617041883,
+        "expected": -1.654,
+        "delta": 0.00005438295811699412,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · costYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].cost_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.00065535871363,
+      "worst": {
+        "key": "20251110",
+        "calculated": 9562.665544641286,
+        "expected": 9562.6662,
+        "delta": -0.0006553587136295391,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 10900.794236158788,
+        "expected": 10900.7944,
+        "delta": -0.00016384121227019932,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · marketYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].market_value_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.000774199999796,
+      "worst": {
+        "key": "20251110",
+        "calculated": 12676.8712258,
+        "expected": 12676.872,
+        "delta": -0.0007741999997961102,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 13753.6154063,
+        "expected": 13753.6157,
+        "delta": -0.00029370000083872583,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · realizedYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].realized_pnl_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.000139904434036,
+      "worst": {
+        "key": "20251118",
+        "calculated": 1341.114060095566,
+        "expected": 1341.1142,
+        "delta": -0.00013990443403599784,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 1497.141445058789,
+        "expected": 1497.1415,
+        "delta": -0.00005494121091942361,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · floatingYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].floating_pnl_yi",
+      "unit": "亿元",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.000313756547712,
+      "worst": {
+        "key": "20241209",
+        "calculated": 1566.5886862434522,
+        "expected": 1566.589,
+        "delta": -0.0003137565477118187,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 2852.8211701412106,
+        "expected": 2852.8213,
+        "delta": -0.0001298587894780212,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · heldYi",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].shares_yi",
+      "unit": "亿份",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.000200000000405,
+      "worst": {
+        "key": "20251103",
+        "calculated": 3862.2221999999997,
+        "expected": 3862.2224,
+        "delta": -0.00020000000040454324,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 4736.3317,
+        "expected": 4736.3318,
+        "delta": -0.00010000000020227162,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "区间新增持仓 924 · returnPct",
+      "inputs": "funds 中核心基金各日份额与价格，按源站轮次起止日分段",
+      "reference": "pnl-924.points[].return_pct",
+      "unit": "百分点",
+      "tolerance": 0.001,
+      "count": 485,
+      "pass": true,
+      "maxAbsDifference": 0.000500553396703,
+      "worst": {
+        "key": "20250613",
+        "calculated": 11.446499446603296,
+        "expected": 11.447,
+        "delta": -0.000500553396703296,
+        "pass": true
+      },
+      "last": {
+        "key": "20251231",
+        "calculated": 26.170764334567284,
+        "expected": 26.171,
+        "delta": -0.0002356654327151375,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "方向档位边界",
+      "inputs": "给定净额，成交额固定为100亿元",
+      "reference": "公开前端的 −12%/−3%/+3%/+12% 档位",
+      "unit": "标签",
+      "tolerance": null,
+      "count": 7,
+      "pass": true,
+      "maxAbsDifference": null,
+      "worst": null,
+      "last": {
+        "key": "12",
+        "calculated": "明显偏买",
+        "expected": "明显偏买",
+        "delta": null,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "活跃度阈值",
+      "inputs": "给定成交倍数",
+      "reference": "公开前端1.3与1.8两档阈值",
+      "unit": "标签",
+      "tolerance": null,
+      "count": 3,
+      "pass": true,
+      "maxAbsDifference": null,
+      "worst": null,
+      "last": {
+        "key": "1.8",
+        "calculated": "观察到资金活跃迹象",
+        "expected": "观察到资金活跃迹象",
+        "delta": null,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "盘初、午休与收盘",
+      "inputs": "北京时间",
+      "reference": "240分钟交易时间，最低进度1%",
+      "unit": "比例",
+      "tolerance": 1e-12,
+      "count": 7,
+      "pass": true,
+      "maxAbsDifference": 0,
+      "worst": {
+        "key": "09:30",
+        "calculated": 0.01,
+        "expected": 0.01,
+        "delta": 0,
+        "pass": true
+      },
+      "last": {
+        "key": "15:00",
+        "calculated": 1,
+        "expected": 1,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "缺失数据与零分母",
+      "inputs": "空报价、无有效内外盘、零基数",
+      "reference": "展示为空",
+      "unit": "缺失值",
+      "tolerance": null,
+      "count": 4,
+      "pass": true,
+      "maxAbsDifference": null,
+      "worst": null,
+      "last": {
+        "key": "无首日份额",
+        "calculated": null,
+        "expected": null,
+        "delta": null,
+        "pass": true
+      },
+      "failures": []
+    }
+  ],
+  "limits": [
+    "没有原站服务端源码、采集任务与私有数据。已核对的结果覆盖所附快照与公开公式。",
+    "默认成本轮次的起始日期由公开接口提供。最近低点的完整选取规则未知。",
+    "较早轮次的单只份额公开到小数点后四位。累计成本与市值和接口汇总有细微舍入差。",
+    "逐分钟实时拉取链路、程序运行期间的成交判断与账户身份未由这组收盘数据验证。"
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "file": "index.html",
+  "devices": [
+    {
+      "label": "desktop",
+      "requests": [],
+      "errors": [],
+      "failed": [],
+      "checks": {
+        "anchor": {
+          "ok": true,
+          "details": 16.171875
+        },
+        "overflow": {
+          "ok": true,
+          "details": [
+            1440,
+            1440
+          ]
+        },
+        "selector": {
+          "ok": true,
+          "details": "今日 43.00 亿\n上一交易日 15:00 75.19 亿\n较上一交易日 -32.19 亿"
+        },
+        "minute": {
+          "ok": true,
+          "details": "2026-12-02 09:31 · 分钟成交 7.18 亿 · 累计成交 9.79 亿 · 上证指数 3,657.66 点"
+        },
+        "monitor": {
+          "ok": true,
+          "details": [
+            "中证A500ETF景顺",
+            "沪深300ETF华泰柏瑞"
+          ]
+        },
+        "strategy": {
+          "ok": true,
+          "details": {
+            "n": 34,
+            "after": "行情日期 2026-12-02　·　成交 30.6026 亿元　·　外盘 5,312,213 手　·　内盘 2,269,326 手\n\n估算买入\n21.4426 亿\n成交额 × 外盘占比\n估算卖出\n9.1600 亿\n成交额"
+          }
+        },
+        "holdings": {
+          "ok": true,
+          "details": {
+            "initial": "2026-07-01 至 2026-12-01 · 104 个有效交易日 · 期末覆盖 34 只。",
+            "old": "2024-01-02 至 2025-12-31 · 485 个有效交易日 · 期末覆盖 34 只。",
+            "custom": "2026-11-02 至 2026-11-30 · 21 个有效交易日 · 期末覆盖 34 只。",
+            "invalid": "该区间没有可核算的持仓数据，请选择覆盖范围内的交易日期。"
+          }
+        },
+        "perFund": {
+          "ok": true,
+          "details": {
+            "count": 34,
+            "first": "科创50ETF易方达\t588080\t+22.260\t1.407\t+31.320",
+            "next": "科创50ETF华夏\t588000\t+13.080\t1.499\t+19.607"
+          }
+        },
+        "navigation": {
+          "ok": true,
+          "details": {
+            "url": "data-method",
+            "missing": []
+          }
+        },
+        "runtime": {
+          "ok": true,
+          "details": "offline, no failed or remote requests"
+        }
+      }
+    },
+    {
+      "label": "mobile",
+      "requests": [],
+      "errors": [],
+      "failed": [],
+      "checks": {
+        "anchor": {
+          "ok": true,
+          "details": 8.046875
+        },
+        "overflow": {
+          "ok": true,
+          "details": [
+            390,
+            390
+          ]
+        },
+        "selector": {
+          "ok": true,
+          "details": "今日 43.00 亿\n上一交易日 15:00 75.19 亿\n较上一交易日 -32.19 亿"
+        },
+        "minute": {
+          "ok": true,
+          "details": "2026-12-02 09:31 · 分钟成交 7.18 亿 · 累计成交 9.79 亿 · 上证指数 3,657.66 点"
+        },
+        "monitor": {
+          "ok": true,
+          "details": [
+            "中证A500ETF景顺",
+            "沪深300ETF华泰柏瑞"
+          ]
+        },
+        "strategy": {
+          "ok": true,
+          "details": {
+            "n": 34,
+            "after": "行情日期 2026-12-02　·　成交 30.6026 亿元　·　外盘 5,312,213 手　·　内盘 2,269,326 手\n\n估算买入\n21.4426 亿\n成交额 × 外盘占比\n估算卖出\n9.1600 亿\n成交额"
+          }
+        },
+        "holdings": {
+          "ok": true,
+          "details": {
+            "initial": "2026-07-01 至 2026-12-01 · 104 个有效交易日 · 期末覆盖 34 只。",
+            "old": "2024-01-02 至 2025-12-31 · 485 个有效交易日 · 期末覆盖 34 只。",
+            "custom": "2026-11-02 至 2026-11-30 · 21 个有效交易日 · 期末覆盖 34 只。",
+            "invalid": "该区间没有可核算的持仓数据，请选择覆盖范围内的交易日期。"
+          }
+        },
+        "perFund": {
+          "ok": true,
+          "details": {
+            "count": 34,
+            "first": "科创50ETF易方达\t588080\t+22.260\t1.407\t+31.320",
+            "next": "科创50ETF华夏\t588000\t+13.080\t1.499\t+19.607"
+          }
+        },
+        "navigation": {
+          "ok": true,
+          "details": {
+            "url": "data-method",
+            "missing": []
+          }
+        },
+        "runtime": {
+          "ok": true,
+          "details": "offline, no failed or remote requests"
+        }
+      }
+    }
+  ]
+}

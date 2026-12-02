@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f6f4">
+  <title>宽基 ETF 观察台 · 成交与资金动向</title>
+  <style>/* STYLES */</style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <a class="brand" href="#market-overview"><span class="mark" aria-hidden="true">🐶</span><span><b>宽基 ETF 观察台</b><small>汪汪队 ETF 跟踪器 · 本地复刻版</small></span></a>
+      <nav aria-label="主要导航"><a href="#market-overview">资金概览</a><a href="#share-trends">份额走势</a><a href="#etf-turnover">ETF 成交</a><a href="#etf-monitor">实时监控</a><a href="#data-method">策略方法</a></nav>
+    </header>
+    <section class="card hero" id="market-overview">
+      <div class="eyebrow"><i></i> 资金观察台 <span id="snapshot-stamp"></span></div>
+      <h1>宽基 ETF，<span>资金动向追踪</span></h1>
+      <p>结合成交活跃度、主动买卖估算和交易所披露的份额，观察核心 ETF 池的资金变化。</p>
+      <div id="signal-overview"></div>
+      <a class="method-jump" href="#data-method">查看策略公式与计算明细 ›</a>
+    </section>
+    <div id="sections-before"></div>
+    <section class="card turnover" id="etf-turnover">
+      <div class="section-head">
+        <div><h2>热门宽基 ETF 实时成交走势</h2><p id="turnover-desc">比较两个交易日同一时刻的累计成交额，观察盘中放量与缩量。</p></div>
+        <label class="picker" id="turnover-picker">观察对象 <select id="turnover-select" aria-label="选择观察的 ETF"></select></label>
+      </div>
+      <div class="tabs"><span>图表视图</span><div class="segments"><button aria-pressed="true" id="compare-tab">累计对比</button><button aria-pressed="false" id="minute-tab">分钟成交与指数 <small>新</small></button></div></div>
+      <p class="hint" id="turnover-hint">切换到「分钟成交与指数」，可对照每分钟的成交活跃度与上证指数走势。</p>
+      <div id="compare-body"><div id="turnover-meta" class="legendbox"></div><div id="turnover-chart"></div><div id="turnover-foot" class="footline"></div></div>
+      <div id="minute-body" hidden></div>
+      <div class="section-end"><span id="turnover-date"></span><a href="#data-method">策略方法与验算 ›</a></div>
+    </section>
+    <section class="card" id="etf-monitor"><div id="monitor-body"></div></section>
+    <div id="sections-after"></div>
+    <section class="card" id="data-method">
+      <div class="section-head"><div><div class="eyebrow">计算口径</div><h2>策略方法与验算</h2><p>选一只 ETF，可查看原始输入、计算公式和本地结果。</p></div><button data-open-nav>页面导航</button></div>
+      <div id="method-lab"></div><div id="method-list"></div>
+    </section>
+    <footer><span>宽基 ETF 观察台 · 本地复刻版</span><a href="https://dog.etftrack.cc.cd/#etf-turnover" target="_blank" rel="noopener noreferrer">参考网站 ↗</a></footer>
+  </main>
+  <button class="nav-toggle" id="nav-toggle" aria-controls="jump-nav" aria-expanded="false">☰ 导航</button>
+  <nav class="jump-nav" id="jump-nav" aria-label="页面快捷导航" hidden><div><b>页面导航</b><button aria-label="关闭导航" id="nav-close">×</button></div><div id="nav-links"></div></nav>
+  <noscript>请启用 JavaScript 查看本地快照与策略计算。</noscript>
+  <script type="application/json" id="snapshot">/* DATA */</script>
+  <script>/* CODE */</script>
+</body>
+</html>

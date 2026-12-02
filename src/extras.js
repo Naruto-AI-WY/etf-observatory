@@ -1,0 +1,188 @@
+window.renderExtraSections = function renderExtraSections(ctx) {
+  'use strict';
+  const {D, S, section, chart, series, table, metric, range, toolSelect, opt, fmt, signed, date, esc, $, coreFunds} = ctx;
+  const number = Number.isFinite;
+  const pool = D.dashboard.history.pool, lastConfirmed = pool.at(-1)?.date;
+  const poolDate = new Map(pool.map(row => [row.date, row]));
+  const calendar = [...new Set([...(D['shanghai-index']?.rows ?? []), ...pool]
+    .map(row => row.date).filter(day => day >= pool[0]?.date && day <= lastConfirmed))].sort();
+  const years = [...new Set(calendar.map(day => day.slice(0, 4)))].reverse();
+  const colors = {green:'#398e72', blue:'#497cad', red:'#df594e'};
+  const funds = coreFunds.map(f => ({...f, byDate: new Map(f.points.map(row => [row.date, row]))}));
+  const stats = new Map(D['pool-stats-240'].rows.map(row => [row.date, row]));
+  const full = row => row && row.core_count > 0 && row.core_count === row.basket_count;
+  const periods = [[63,'近 3 个月'],[126,'近 6 个月'],[252,'近 1 年']];
+  const yearOptions = years.map(y => opt(y, y + '年')).join('');
+
+  function allocation() {
+    const host = section('sections-before','allocation-index','汪汪队加仓指数估算','以所选区间首个完整披露日的核心池总份额为 100，观察后续发行份额的相对变化。');
+    host.innerHTML = '<div class="choicebar">' + toolSelect('allocation-range','','区间') +
+      '</div><div id="allocation-plot"></div><p class="note" id="allocation-status"></p>';
+    range('allocation-range', periods, () => {
+      const dates = calendar.slice(-Number($('allocation-range').value));
+      const start = dates.map(day => poolDate.get(day)).find(row => full(row) && row.shares_yi > 0);
+      const rows = dates.map(day => {
+        const p = poolDate.get(day);
+        return {label:date(day), value:start && full(p) && p.date >= start.date ? S.allocationIndex(p.shares_yi,start.shares_yi) : null};
+      });
+      chart('allocation-plot', rows, [series('value','份额指数',colors.green)], {compact:true, title:'核心池加仓指数'});
+      $('allocation-status').textContent = start ? '基准日 ' + date(start.date) + ' · 合计 ' + fmt(start.shares_yi) +
+        ' 亿份 · 区间最新指数 ' + fmt(rows.at(-1)?.value) + '。各日按当时已纳入的基金统计，基金名单变化也会影响指数。' : '当前区间没有可作基准的完整披露日。';
+    });
+  }
+
+  function dailyDetail(day) {
+    const eligible = funds.filter(f => f.points[0]?.date <= day);
+    const values = eligible.map(f => {
+      const p = f.byDate.get(day);
+      return {name:f.rep_name, code:f.code, shares:p?.delta_yi, price:p?.rep_price,
+        amount:S.subscription(p?.delta_yi, p?.rep_price)};
+    }).sort((a, b) => (b.amount ?? -Infinity) - (a.amount ?? -Infinity));
+    const valid = values.filter(row => number(row.amount)), net = valid.reduce((t, row) => t + row.amount, 0);
+    const p = poolDate.get(day), expected = p?.basket_count ?? eligible.length;
+    return '<p class="note">' + esc(date(day)) + ' · 份额变化及收盘价覆盖 ' + valid.length + '/' + expected + ' 只 · ' +
+      (valid.length === expected ? '逐只重算净额 ' + signed(net) + ' 亿元' : '覆盖尚未完整，合计留空') + '</p>' +
+      table(['基金','代码','份额变化（亿份）','收盘价（元）','净申赎估算（亿元）'],
+        values.map(row => [row.name,row.code,signed(row.shares,3),fmt(row.price,3),signed(row.amount,3)]), '该交易日逐只基金申赎估算');
+  }
+
+  function shareStats() {
+    const host = section('sections-before','share-statistics','观察池申赎与成交统计','按交易日汇总申购、赎回和成交量能。选择日期可展开逐只基金的份额变化与收盘价。');
+    host.innerHTML = '<div class="choicebar">' + toolSelect('extra-stats-range','','交易日数') +
+      '</div><div id="extra-stats-table"></div>';
+    const columns = ['交易日期','份额变化（亿份）','申购估算（亿）','赎回估算（亿）','净申赎（亿）','成交额（亿）','成交倍量','披露覆盖'];
+    let expanded = null;
+    function render() {
+      const selected = $('extra-stats-range').value;
+      const days = (D['pool-stats-' + selected]?.rows ?? [...stats.values()].slice(-Number(selected))).slice().reverse();
+      const container = $('extra-stats-table');
+      container.innerHTML = table(columns, days.map(row => [date(row.date),signed(row.shares_change_yi),fmt(row.buy_amount_yi),
+        fmt(row.sell_amount_yi),signed(row.net_amount_yi),fmt(row.turnover_yi),number(row.turnover_multiple) ? fmt(row.turnover_multiple) + '×' : '—',
+        (row.coverage_count ?? '—') + '/' + (row.basket_count ?? '—')]), '各交易日申赎与成交统计');
+      const viewport = container.querySelector('.tablewrap');
+      viewport.style.maxHeight = '29rem';
+      const rows = [...viewport.querySelector('tbody').rows];
+      expanded = null;
+      rows.forEach((tr, index) => {
+        const day = days[index].date, button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = date(day);
+        button.setAttribute('aria-label', '查看 ' + date(day) + ' 申赎明细');
+        button.setAttribute('aria-expanded','false');
+        tr.cells[0].replaceChildren(button);
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => {
+          const closing = expanded?.button === button;
+          if (expanded) {
+            expanded.row.remove();
+            expanded.button.setAttribute('aria-expanded','false');
+            expanded = null;
+          }
+          if (closing) return;
+          const detail = tr.parentElement.insertRow(tr.sectionRowIndex + 1), cell = detail.insertCell();
+          cell.colSpan = columns.length;
+          cell.style.textAlign = 'left';
+          cell.innerHTML = dailyDetail(day);
+          button.setAttribute('aria-expanded','true');
+          expanded = {row:detail, button};
+        };
+      });
+    }
+    range('extra-stats-range',[20,60,120,240].map(n => [n,'最近 ' + n + ' 个交易日']),render);
+  }
+
+  function dayFlow(day) {
+    // 已发布的日汇总保留交易所披露口径，更早日期从逐只份额与收盘价计算。
+    const published = stats.get(day);
+    if (published) {
+      return published.basket_count > 0 && published.coverage_count === published.basket_count && number(published.net_amount_yi)
+        ? published.net_amount_yi : null;
+    }
+    const record = poolDate.get(day);
+    if (!full(record)) return null;
+    const members = funds.filter(f => f.points[0]?.date <= day);
+    const amounts = members.map(f => {
+      const row = f.byDate.get(day);
+      return S.subscription(row?.delta_yi, row?.rep_price);
+    });
+    return members.length === record.basket_count && amounts.every(number) ? amounts.reduce((a,b) => a+b,0) : null;
+  }
+
+  function yearFlow() {
+    const box = section('sections-before','recovery-preview','年内累计净申赎','把核心池每日的净申赎估算逐日相加，观察年内资金累计流入、流出以及从低点回升的幅度。');
+    box.innerHTML = '<div class="choicebar">' + toolSelect('flow-recovery-year',yearOptions,'年份') +
+      '</div><div id="year-flow-kpis" class="metrics"></div><div id="year-flow-chart"></div><p id="year-flow-note" class="note"></p>';
+    function update() {
+      const year = $('flow-recovery-year').value;
+      let cumulative = 0, missing = 0;
+      const values = calendar.filter(day => day.startsWith(year)).map(day => {
+        const amount = dayFlow(day);
+        if (amount === null) missing++;
+        else cumulative += amount;
+        return {label:date(day),value:missing ? null : cumulative};
+      });
+      const valid = values.filter(row => number(row.value)), last = values.at(-1);
+      const low = valid.length ? valid.reduce((a,b) => a.value <= b.value ? a : b) : null;
+      const high = valid.length ? valid.reduce((a,b) => a.value >= b.value ? a : b) : null;
+      const recovery = number(last?.value) && low ? last.value - low.value : null;
+      $('year-flow-kpis').innerHTML = metric('累计净申赎',signed(last?.value) + ' 亿',last?.label) +
+        metric('可计算区间低点',signed(low?.value) + ' 亿',low?.label) + metric('可计算区间高点',signed(high?.value) + ' 亿',high?.label) +
+        metric('自低点回升',fmt(recovery) + ' 亿',last?.label);
+      chart('year-flow-chart',values,[series('value','累计净申赎',colors.green,' 亿元')],{compact:true,title:'年内累计净申赎'});
+      const partial = year === years.at(-1);
+      $('year-flow-note').textContent = [values.length ? values[0].label + ' 至 ' + last.label : '无交易日记录',
+        partial ? '最早年度从观察起点累计' : '', missing ? '有 ' + missing + ' 个交易日数据缺失或披露不足，首个缺口及其后的累计值留空。' : '交易日披露覆盖完整。'].filter(Boolean).join(' · ');
+    }
+    $('flow-recovery-year').onchange = update;
+    update();
+  }
+
+  function groupRecovery() {
+    const box = section('sections-before','group-recovery','指数分组的份额与市值恢复','分别计算各组 ETF 合计份额以及按每日收盘价估算的市值，观察从年内低点回升的程度。');
+    const groups = ['沪深300','科创50','创业板指'].filter(group => D['shares-' + group]);
+    box.innerHTML = '<div class="choicebar">' + toolSelect('recovery-group',groups.map(g => opt(g)).join(''),'跟踪指数') +
+      toolSelect('group-recovery-year',yearOptions,'年份') + '</div><div id="recovery-group-kpis" class="metrics"></div>' +
+      '<div id="group-recovery-chart"></div><p class="note" id="recovery-group-status"></p>' +
+      '<details class="method"><summary>查看观察基金</summary><p id="group-recovery-members"></p></details>';
+    function rebound(rows, key, unit) {
+      const valid = rows.filter(r => number(r[key])), last = rows.at(-1);
+      if (!valid.length || !number(last?.[key])) return ['—','期末数据不完整'];
+      const low = valid.reduce((a,b) => a[key] <= b[key] ? a : b);
+      const pre = valid.filter(r => r.day <= low.day);
+      const peak = pre.reduce((a,b) => a[key] >= b[key] ? a : b);
+      const segment = rows.filter(r => r.day >= peak.day);
+      if (segment.some(r => !number(r[key]) || r.members !== peak.members)) return ['—','峰谷至最新的样本或覆盖发生变化'];
+      const rise = last[key] - low[key], drop = peak[key] - low[key];
+      return [fmt(rise) + ' ' + unit, low.label + ' 低点起' + (drop > 0 ? '，恢复前段跌幅的 ' + fmt(100*rise/drop,1) + '%' : '')];
+    }
+    function update() {
+      const name = $('recovery-group').value, year = $('group-recovery-year').value, g = D['shares-' + name];
+      if (!g) return;
+      const selected = new Set(g.selected_codes), members = funds.filter(f => selected.has(f.code));
+      const values = calendar.filter(day => day.startsWith(year)).map(day => {
+        const active = members.filter(f => f.points[0]?.date <= day);
+        const points = active.map(f => f.byDate.get(day)), holdings = points.filter(p => number(p?.shares_yi));
+        const priced = holdings.filter(p => number(p.rep_price) && p.rep_price > 0);
+        return {day,label:date(day),members:active.map(f => f.code).sort().join(','),expected:active.length,
+          covered:holdings.length,priced:priced.length,
+          shares:active.length && holdings.length === active.length ? holdings.reduce((a,p) => a+p.shares_yi,0) : null,
+          value:active.length && priced.length === active.length ? priced.reduce((a,p) => a+p.shares_yi*p.rep_price,0) : null};
+      });
+      const last = values.at(-1), sr = rebound(values,'shares','亿份'), vr = rebound(values,'value','亿元');
+      $('recovery-group-kpis').innerHTML = metric('最新合计份额',fmt(last?.shares) + ' 亿份',last?.label) +
+        metric('最新估算市值',fmt(last?.value) + ' 亿元',last?.label) + metric('份额自低点回升',...sr) + metric('市值自低点回升',...vr);
+      chart('group-recovery-chart',values,[series('shares','份额 · 左轴',colors.green,' 亿份'),series('value','市值 · 右轴',colors.blue,' 亿元',{axis:1})],
+        {compact:true,title:'指数分组的份额与估算市值'});
+      $('recovery-group-status').textContent = last ? '期末份额覆盖 ' + last.covered + '/' + last.expected + ' 只，价格覆盖 ' +
+        last.priced + '/' + last.expected + ' 只。市值按各基金份额乘各自收盘价后求和。' : '该年度无可用数据。';
+      $('group-recovery-members').textContent = members.map(f => f.rep_name + '（' + f.code + '）').join('、');
+    }
+    $('recovery-group').onchange = update;
+    $('group-recovery-year').onchange = update;
+    update();
+  }
+  allocation();
+  shareStats();
+  yearFlow();
+  groupRecovery();
+};

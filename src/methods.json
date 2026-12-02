@@ -1,0 +1,72 @@
+[
+  {
+    "id": "turnover",
+    "title": "两日同刻成交额",
+    "formula": "成交额变化 = 今日累计成交额 − 前一交易日同刻累计成交额",
+    "description": "合计使用两日都能取得行情的同一组热门 ETF。点选曲线时按所选时刻比较，金额单位为亿元。成交额同时包含买卖双方，单凭放量无法判断资金净流向。",
+    "source": "https://dog.etftrack.cc.cd/#etf-turnover"
+  },
+  {
+    "id": "minute",
+    "title": "分钟成交量能",
+    "formula": "分钟成交额 = Σ（该分钟累计额 − 上一交易分钟累计额）",
+    "description": "对成交趋势与实时监控两份名单去重。同一交易日内，开盘第一点使用当时累计额，可能包括集合竞价。13:00 与 11:30 衔接。任一纳入基金缺少相邻记录，该分钟留空。指数使用独立刻度。",
+    "source": "https://dog.etftrack.cc.cd/#etf-turnover"
+  },
+  {
+    "id": "flow",
+    "title": "主动买卖估算",
+    "formula": "买入 ≈ 成交额 × 外盘手数 ÷（外盘手数 + 内盘手数）；卖出按内盘占比分配",
+    "description": "逐只计算再汇总核心池，买额减卖额得到主动净额。该比例反映场内成交方向，做市、套利和普通换手均可能影响它。无有效内外盘时无法拆分。",
+    "source": "https://dog.etftrack.cc.cd/api/live-flow"
+  },
+  {
+    "id": "direction",
+    "title": "买卖方向五档",
+    "formula": "方向占比 = 核心池主动净额 ÷ 核心池成交额",
+    "description": "−3% 至 +3%（含边界）为买卖接近。超出该范围但绝对值小于 12%，按正负标为偏买或偏卖。达到 +12% 为明显偏买，达到 −12% 为明显偏卖。主卡可以用它观察宽基 ETF 买卖倾向，无法识别参与账户。",
+    "source": "https://dog.etftrack.cc.cd/#market-overview"
+  },
+  {
+    "id": "baseline",
+    "title": "20 日基线与盘中活跃度",
+    "formula": "成交倍数 = 核心池累计成交额 ÷（各 ETF 前 20 个有效日均额之和 × 时间进度）",
+    "description": "计算日均额时排除当天，历史不足 20 个有效交易日时取已有样本。北京时间上午、下午各计 120 分钟，午休进度为 50%，盘初进度最低取 1%。倍数低于 1.3 为常态，达到 1.3 提示成交活跃，达到 1.8 提示较强活跃。活跃度与买卖方向分别判断。",
+    "source": "https://dog.etftrack.cc.cd/#market-overview"
+  },
+  {
+    "id": "weighted",
+    "title": "规模加权涨跌幅",
+    "formula": "加权涨跌幅 = Σ（ETF 涨跌幅 × 当期规模）÷ Σ 当期规模",
+    "description": "使用核心观察池各 ETF 同期规模。规模更大的基金对结果影响更大。报价以百分点表示，例如输入 0.45 表示上涨 0.45%。",
+    "source": "https://dog.etftrack.cc.cd/api/dashboard"
+  },
+  {
+    "id": "subscription",
+    "title": "一级市场份额净申赎",
+    "formula": "单只净申赎估算（亿元）= 份额变动（亿份）× 同日收盘价（元）",
+    "description": "正负金额分别汇总为申购和赎回。行情已收盘而份额尚未披露时，保留最近确认日。累计指标汇总每日估算；加仓指数以区间首日份额为 100，按当日合计份额与首日之比计算。",
+    "source": "https://dog.etftrack.cc.cd/api/flow-overview"
+  },
+  {
+    "id": "monitor",
+    "title": "盘中异常放量",
+    "formula": "同刻倍数 = 今日累计额 ÷ 前 4 个完整交易日同刻累计额的均值",
+    "description": "盘中取最近已结束分钟，收盘可取 15:00。近四日中有收盘记录的交易日参与均值，基线不足时显示实际天数。15 分钟窗口用同一交易时段两端的累计额作差，与历史相同窗口的均额比较。最大倍数定位最强时段，倍数达到 2 的连续分钟数为最长放量。",
+    "source": "https://dog.etftrack.cc.cd/#etf-monitor"
+  },
+  {
+    "id": "cost",
+    "title": "区间新增持仓的成本与盈亏",
+    "formula": "剩余市值 = 新增持仓份额 × 收盘价，浮动盈亏 = 剩余市值 − 剩余成本",
+    "description": "逐只 ETF 建账，首日份额作为底仓。以后份额增加按收盘价计入成本，减少时优先冲减区间新增份额，按移动平均成本结转已实现盈亏。超出新增持仓的赎回归入底仓。原站返回预设轮次起点，选定起点后的持仓账可在本地重算。",
+    "source": "https://dog.etftrack.cc.cd/api/national-team-pnl?round=this"
+  },
+  {
+    "id": "volume",
+    "title": "全市场成交额预测",
+    "formula": "全天预测成交额 = 当日累计成交额 ÷ 近 5 日同刻成交进度的平均值",
+    "description": "每个历史交易日的进度为同刻累计成交额除以该日全天额。数据范围含沪、深、京，北交所全市场数据不足时源站用北证 50 成分股代替。预测和宽基观察池使用不同样本与分母。",
+    "source": "https://dog.etftrack.cc.cd/api/market-volume"
+  }
+]
