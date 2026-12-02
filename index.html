@@ -315,7 +315,36 @@ footer { padding: 8px 4px 0 }
 .mv-members>div {display:flex;flex-wrap:wrap;gap:6px 12px;padding:0 0 11px}
 .mv-members span {font-size:.82rem}
 .mv-members small {color:var(--mv-muted);font-size:.73rem}
-.mv-table-tools {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px}
+.mv-table-tools {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:3px 16px;margin:0 0 6px}
+.mv-filterbar {display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px}
+.mv-filter {display:inline-flex;align-items:center;gap:7px;min-height:34px;color:var(--mv-ink);font-size:.86rem;font-weight:650;cursor:pointer}
+.mv-hot-only {flex:none;width:16px;height:16px;margin:0;accent-color:var(--mv-accent);cursor:pointer}
+.mv-match-count {color:var(--mv-muted)}
+.mv-empty {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px;padding:10px 12px;background:#f4f7f8;border-radius:6px;font-size:.86rem}
+.mv-empty .mv-clear-filter,.mv-close-proof {min-height:32px;padding:4px 10px;border:1px solid #aac4c7;border-radius:6px;background:white;color:var(--mv-accent);font-size:.82rem;font-weight:650}
+.mv-proof-trigger {min-height:28px;padding:2px 4px;border:0;border-radius:3px;background:transparent;color:var(--mv-accent);font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.mv-proof-trigger:hover,.mv-proof-trigger[aria-expanded=true] {background:#dbece9;color:#034944}
+.mv-window-proof {min-width:0;margin:8px 0 14px;padding:14px 16px;border:1px solid #cbdcde;border-radius:8px;background:#f6f9fa;scroll-margin-top:calc(var(--header) + 14px)}
+.mv-proof-head {display:flex;align-items:center;justify-content:space-between;gap:6px 12px}
+.mv-proof-head h4 {min-width:0;font-size:1rem;font-weight:700;line-height:1.45;color:var(--mv-ink);overflow-wrap:anywhere}
+.mv-close-proof {flex:none}
+.mv-proof-period,.mv-proof-formula,.mv-proof-note {font-size:.82rem;color:var(--mv-muted);line-height:1.6}
+.mv-proof-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 7px}
+.mv-proof-stats>div + div {padding-left:12px;border-left:1px solid var(--mv-line)}
+.mv-proof-stats dt {color:var(--mv-muted);font-size:.8rem;line-height:1.4}
+.mv-proof-stats dd {margin:3px 0 0;color:var(--mv-ink);font-size:clamp(1.06rem,2vw,1.45rem);font-weight:680;line-height:1.3;overflow-wrap:anywhere}
+.mv-proof-stats dd small {font-size:.76rem;font-weight:500}
+.mv-proof-history {min-width:0;max-width:100%;margin-top:10px;overflow:auto;border:1px solid var(--mv-line);border-radius:6px;background:white;scrollbar-color:#a4b9bf #f1f5f6}
+.mv-proof-history table {width:100%;border-spacing:0;border-collapse:separate;font-size:.82rem;white-space:nowrap}
+.mv-proof-history caption {padding:8px;text-align:left;color:var(--mv-muted);font-weight:600}
+.mv-proof-history th,.mv-proof-history td {padding:7px 9px;border:0;border-bottom:1px solid var(--mv-line);text-align:right}
+.mv-proof-history th:first-child,.mv-proof-history td:first-child {position:sticky;left:0;z-index:1;text-align:left;background:white;border-right:1px solid var(--mv-line)}
+.mv-proof-history thead th {position:static;background:#eaf1f3;color:var(--mv-muted)}
+.mv-proof-history thead th:first-child {background:#eaf1f3}
+.mv-proof-history th:last-child,.mv-proof-history td:last-child {text-align:left}
+.mv-proof-history tbody tr:nth-child(even) td {background:#f7fafb}
+.mv-proof-history tbody tr:last-child td {border-bottom:0}
+.mv-proof-note:not(:empty) {margin-top:8px}
 .mv-swipe-hint b {margin-left:3px;color:var(--mv-accent);font-weight:600}
 .mv-scroll {max-width:100%;overflow-x:auto;border:1px solid var(--mv-line);border-radius:8px;scrollbar-color:#a4b9bf #f1f5f6}
 .mv-scroll table {width:100%;min-width:1200px;border-collapse:separate;border-spacing:0;font-size:.87rem;white-space:nowrap}
@@ -368,6 +397,13 @@ footer { padding: 8px 4px 0 }
   .mv-values span,.mv-values b {font-size:.72rem}
   .mv-help summary,.mv-members summary {min-height:42px}
   .mv-table-tools {font-size:.74rem}
+  .mv-filter {min-height:38px;font-size:.83rem}
+  .mv-proof-trigger {min-height:32px}
+  .mv-window-proof {padding:10px 9px}
+  .mv-proof-stats {gap:6px}
+  .mv-proof-stats>div + div {padding-left:7px}
+  .mv-proof-head h4 {font-size:.94rem}
+  .mv-proof-history th,.mv-proof-history td {padding:7px}
   .mv-scroll table {min-width:1050px;font-size:.82rem}
   .mv-scroll td,.mv-scroll th {padding-inline:7px}
   .mv-scroll th:first-child,.mv-scroll td:first-child {width:100px;min-width:100px;max-width:100px;white-space:normal;padding-inline:8px}
@@ -687,7 +723,7 @@ footer { padding: 8px 4px 0 }
       if (typeof row !== 'string') continue;
       const [hhmm, price, , amount] = row.trim().split(/\s+/);
       const minute = Number(hhmm.slice(0,2))*60 + Number(hhmm.slice(2));
-      if (/^\d{4}$/.test(hhmm) && slotSet.has(minute) && num(amount) !== null && Number(amount)>=0) {
+      if (/^\d{4}$/.test(hhmm) && Number(hhmm.slice(2))<60 && slotSet.has(minute) && num(amount) !== null && Number(amount)>=0) {
         result.set(minute,{amount:Number(amount)/1e8, amountYuan:Number(amount), price:num(price)});
       }
     }
@@ -730,36 +766,63 @@ footer { padding: 8px 4px 0 }
     return {date,series,valid,points,latest,indexChange};
   }
 
-  function windowAmount(points, end) {
-    if (!sessions.some(([open,close])=>end-15>=open && end<=close)) return null;
-    const startValue=points.get(end-15)?.amountYuan, endValue=points.get(end)?.amountYuan;
-    return Number.isFinite(startValue) && Number.isFinite(endValue) && endValue>=startValue ? endValue-startValue : null;
+  function deltaYuan(start,end) {
+    return Number.isFinite(start) && Number.isFinite(end) && end>=start ? end-start : null;
   }
-  function windowStats(today, history, completed, recentEnd) {
+  function windowAmount(points,end) {
+    if (!sessions.some(([open,close])=>end-15>=open && end<=close)) return null;
+    return deltaYuan(points.get(end-15)?.amountYuan,points.get(end)?.amountYuan);
+  }
+  function windowStats(today, history, completed) {
     let best = null, bestTime = null, longest = 0;
     let streak=0, previousMinute=null;
-    let recentRatio=null, recentAmount=null, recentDays=null;
     for (const minute of completed) {
       const amount=windowAmount(today,minute);
       const peers=amount===null?[]:history.map(map=>windowAmount(map,minute)).filter(Number.isFinite);
       const value=ratio(amount,mean(peers));
-      if(minute===recentEnd && amount!==null) {
-        recentRatio=value;
-        recentAmount=amount/1e8;
-        recentDays=peers.length;
-      }
       if(value!==null && (best===null || value>best)) {best=value;bestTime=minute;}
       streak=value!==null && value>=2 ? (minute===previousMinute+1 ? streak+1 : 1) : 0;
       longest=Math.max(longest,streak);
       previousMinute=minute;
     }
-    return {best,bestTime,longest,recentEnd,recentRatio,recentAmount,recentDays};
+    return {best,bestTime,longest};
+  }
+  function priorDays(history,date) {
+    const days=new Map(history.filter(d=>/^\d{8}$/.test(d.date) && d.date<date).map(d=>[d.date,d]));
+    return [...days.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
+      .map(day=>({date:day.date,points:pointsOf(day)}));
+  }
+  function windowEvidence(date,points,previous,end,unavailable) {
+    const start=end===null?null:end-15;
+    const yi=amount=>Number.isFinite(amount)?amount/1e8:null;
+    function entry(day,series,exclusion='') {
+      const first=series.get(start)?.amountYuan, last=series.get(end)?.amountYuan;
+      let reason=exclusion;
+      if(!reason){
+        if(!Number.isFinite(first) && !Number.isFinite(last))reason='缺起止两端累计额';
+        else if(!Number.isFinite(first))reason='缺起点累计额';
+        else if(!Number.isFinite(last))reason='缺终点累计额';
+        else if(last<first)reason='终点累计额低于起点';
+      }
+      const amountYuan=reason?null:deltaYuan(first,last);
+      return {date:day,startYi:yi(first),endYi:yi(last),amountYi:yi(amountYuan),amountYuan,included:!reason,reason};
+    }
+    const today=entry(date,points,unavailable);
+    const peers=previous.map(day=>{
+      const exclusion=end===null?'当日窗口尚未确定':day.points.has(900)?'':'缺 15:00 收盘记录';
+      return entry(day.date,day.points,exclusion);
+    });
+    const valid=peers.filter(day=>day.included);
+    const baseline=mean(valid.map(day=>day.amountYuan));
+    const reason=today.reason||(baseline===null?'没有可用历史同期成交额':baseline===0?'历史同期均额为零':'');
+    return {start,end,today,peers,baselineYi:yi(baseline),ratio:ratio(today.amountYuan,baseline),
+      validDays:valid.length,candidateDays:peers.length,reason};
   }
   function readMonitor(D) {
     return Object.entries(monitorList).map(([key,name]) => {
       const {date,points,history,qt}=readTicker(D,key);
-      const days=new Map(history.filter(day=>/^\d{8}$/.test(day.date) && day.date<date).map(day=>[day.date,day]));
-      const previousDays=[...days.values()].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4).map(pointsOf);
+      const candidates=priorDays(history,date);
+      const previousDays=candidates.map(day=>day.points);
       const earlier=previousDays.filter(map=>map.has(900));
       const priorClose=earlier.map(map=>map.get(900).amount);
       const minute=slots.findLast(t=>points.has(t));
@@ -775,11 +838,17 @@ footer { padding: 8px 4px 0 }
       const sessionStart=quoteMinute>=780?780:570;
       const currentDay=D['live-turnover']?.date||D.dashboard?.trade_date||date;
       const recentEnd=date===currentDay && last>=sessionStart+15 ? last : null;
-      const s=windowStats(points,earlier,completed,recentEnd);
+      const s=windowStats(points,earlier,completed);
+      let unavailable='';
+      if(date!==currentDay || !points.size)unavailable='暂无当日分时';
+      else if(last===undefined || last<sessionStart)unavailable=sessionStart===780?'午后暂无已结束分钟':'暂无已结束分钟';
+      else if(recentEnd===null)unavailable=(sessionStart===780?'午后':'上午')+'连续交易未满 15 分钟';
+      const evidence=windowEvidence(currentDay,points,date===currentDay?candidates:priorDays(history,currentDay),recentEnd,unavailable);
       const sameMinute=earlier.map(map=>map.get(last)?.amountYuan).filter(Number.isFinite);
       return {code:key.slice(2),name,date,price,change:price>0&&previousClose>0?(price/previousClose-1)*100:null,
         amount,yesterday:previousDays[0]?.get(900)?.amount,average:mean(priorClose),ratio:ratio(points.get(last)?.amountYuan,mean(sameMinute)),ratioDays:sameMinute.length,
-        recentRatio:s.recentRatio,recentAmount:s.recentAmount,recentDays:s.recentDays,recentEnd:s.recentEnd,
+        recentRatio:evidence.ratio,recentAmount:evidence.today.amountYi,recentDays:evidence.today.included?evidence.validDays:null,recentEnd,
+        windowEvidence:evidence,
         best:s.best,bestTime:s.bestTime,duration:s.longest,time:quoteTime,
         baselineDays:earlier.length,completedMinute:last,status:minute===undefined?'暂无行情':earlier.length<4?'基线 '+earlier.length+'/4 日':last===900?'已收盘':'分时快照'};
     });
@@ -918,12 +987,26 @@ footer { padding: 8px 4px 0 }
     ['amount','当日成交额','亿元'],['price','现价','元'],['change','涨跌幅'],['yesterday','昨日成交额','亿元'],
     ['average','近4日均额','亿元'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']
   ];
-  function cell(row,key) {
+  const hotThreshold=2;
+  const isHot=row=>Number.isFinite(row.recentRatio) && row.recentRatio>=hotThreshold;
+  function multipleText(value){
+    if(!Number.isFinite(value))return '—';
+    return value<hotThreshold && fmt(value)==='2.00'?'＜2.00×':fmt(value)+'×';
+  }
+  function evidenceAmount(value){
+    if(!Number.isFinite(value))return '—';
+    if(value>0 && value<0.0001)return value.toLocaleString('en-US',{maximumSignificantDigits:3});
+    return fmt(value,4);
+  }
+  function cell(row,key,proofCode) {
     const v=row[key];
-    if(v==null && ['recentRatio','recentAmount','recentDays'].includes(key)){
-      const reason=row.recentEnd===null?'当前时段暂无已完成的 15 分钟窗口':
-        row.recentAmount===null?'窗口端点缺失或累计成交额回退':
-        row.recentDays===0?'缺少同期历史窗口':'同期历史均额为零';
+    if(key==='recentRatio'){
+      const label=multipleText(v);
+      const reason=row.windowEvidence.reason;
+      return '<button type="button" class="mv-proof-trigger" data-proof-code="'+esc(row.code)+'" aria-expanded="'+(proofCode===row.code)+'" aria-controls="monitor-window-proof" aria-label="核对'+esc(row.name)+'近15分钟成交倍数 '+label+'" title="'+esc(reason||'查看同窗口历史成交额')+'">'+label+'</button>';
+    }
+    if(v==null && ['recentAmount','recentDays'].includes(key)){
+      const reason=esc(row.windowEvidence.reason||'缺少有效窗口');
       return '<span title="'+reason+'" aria-label="'+reason+'">—</span>';
     }
     if(v==null)return '—';
@@ -932,7 +1015,6 @@ footer { padding: 8px 4px 0 }
       case 'price':return fmt(v,3);
       case 'change':return '<span class="'+(v<0?'mv-down':v>0?'mv-up':'')+'">'+percent(v)+'</span>';
       case 'ratio':return '<span title="累计对照基线 '+row.ratioDays+' 天">'+fmt(v)+'×</span>';
-      case 'recentRatio':return fmt(v)+'×';
       case 'recentAmount':return fmt(v)+'<small class="mv-window-time">'+clock(row.recentEnd-15)+'–'+clock(row.recentEnd)+'</small>';
       case 'recentDays':return v+' 天';
       case 'best':return fmt(v)+'× <small>'+clock(row.bestTime)+'</small>';
@@ -944,17 +1026,53 @@ footer { padding: 8px 4px 0 }
   }
   function renderMonitor(target,D,options={}) {
     const {host,disposers,destroy}=startPanel(target);
-    let data=D,rows=readMonitor(data),sort='ratio',dir=-1,paused=false,busy=false,removed=false;
+    const wasFiltered=host.querySelector('.mv-hot-only')?.checked||false;
+    const priorSort=host.querySelector('.mv-scroll th[aria-sort]');
+    let proofCode=host.querySelector('.mv-window-proof')?.dataset.code||'';
+    let data=D,rows=readMonitor(data),sort=priorSort?.dataset.col||'ratio',dir=priorSort?.getAttribute('aria-sort')==='ascending'?1:-1,paused=false,busy=false,removed=false;
     host.innerHTML='<div class="mv-monitor"><div class="mv-head"><div class="mv-title"><h3>ETF 实时监控</h3><small role="status"></small></div>'+
       '<div class="mv-actions"><button type="button" class="mv-refresh">'+(options.refresh?'立即刷新':'重读快照')+'</button>'+(options.refresh?'<button type="button" class="mv-pause">暂停刷新</button>':'')+'</div></div>'+
-      '<div class="mv-table-tools"><span>'+rows.length+' 只 ETF</span><span class="mv-swipe-hint" hidden>左右滑动查看更多指标 <b aria-hidden="true">↔</b></span></div>'+
+      '<div class="mv-table-tools"><div class="mv-filterbar"><label class="mv-filter"><input class="mv-hot-only" type="checkbox">仅看近 15 分钟 ≥ 2×</label><span class="mv-match-count"></span></div><span class="mv-swipe-hint" hidden>左右滑动查看更多指标 <b aria-hidden="true">↔</b></span></div>'+
+      '<section id="monitor-window-proof" class="mv-window-proof" aria-label="近15分钟成交倍数明细" hidden>'+
+      '<div class="mv-proof-head"><h4 tabindex="-1"></h4><button type="button" class="mv-close-proof">收起明细</button></div>'+
+      '<p class="mv-proof-period"></p><dl class="mv-proof-stats"></dl><p class="mv-proof-formula"></p>'+
+      '<div class="mv-proof-history" role="region" tabindex="0" aria-label="同一时段的成交额，单位为亿元"></div><div class="mv-proof-note"></div></section>'+
       '<div class="mv-scroll" tabindex="0" role="region" aria-label="ETF 实时行情，可左右滚动"><table aria-label="ETF 实时监控"><thead></thead><tbody></tbody></table></div>'+
+      '<p class="mv-empty" hidden><span></span> <button type="button" class="mv-clear-filter">显示全部基金</button></p>'+
       '<details class="mv-help"><summary>监控指标与计算口径</summary><p>同刻倍数比较当日累计成交额与历史同一时刻的均值。近 15 分钟倍数比较最新已结束的 15 分钟实际成交额与历史同一时段的均值。表中同时列出该段成交额、起止时刻和有效基线天数。当日成交额取最新报价。</p>'+
       '<p>基线从最近四个交易日中选取有收盘记录和所需时点的日期。窗口成交额用终点累计额减去起点累计额，午休前后分别计算。每个交易时段满 15 分钟后开始显示；端点缺失、累计额回退或历史均额为零时，相应指标显示为破折号。</p>'+
       '<p>最强15分钟标出当日成交倍数最高的窗口。最长放量记录窗口倍数连续达到 2 倍的分钟数。</p></details></div>';
     const status=host.querySelector('[role=status]');
     const showStatus=(suffix='')=>{status.textContent=prettyDate(rows.map(r=>r.date).sort().at(-1))+' · '+(options.refresh?(paused?'已暂停':'每15秒刷新'):'本地行情快照')+(suffix?' · '+suffix:'');};
-    const thead=host.querySelector('thead');
+    const thead=host.querySelector('.mv-scroll thead'),tbody=host.querySelector('.mv-scroll tbody');
+    const filter=host.querySelector('.mv-hot-only'),empty=host.querySelector('.mv-empty');
+    const proof=host.querySelector('.mv-window-proof');
+    filter.checked=wasFiltered;
+    function paintProof(){
+      const row=rows.find(f=>f.code===proofCode);
+      proof.hidden=!row;proof.dataset.code=row?.code||'';
+      const history=proof.querySelector('.mv-proof-history');
+      if(!row){history.replaceChildren();return;}
+      const e=row.windowEvidence;
+      proof.querySelector('h4').textContent=row.name+' · '+row.code;
+      const interval=e.end==null?'暂无完整的 15 分钟窗口':clock(e.start)+'–'+clock(e.end);
+      proof.querySelector('.mv-proof-period').textContent=prettyDate(e.today.date)+' · '+interval+'（北京时间）';
+      const values=[['当段成交额',evidenceAmount(e.today.amountYi)],['历史同期均额',evidenceAmount(e.baselineYi)],['近 15 分钟倍数',multipleText(e.ratio)]];
+      proof.querySelector('.mv-proof-stats').innerHTML=values.map(([title,value])=>'<div><dt>'+title+'</dt><dd>'+value+'</dd></div>').join('');
+      proof.querySelector('.mv-proof-formula').textContent='窗口成交额 = 终点累计 − 起点累计，金额单位为亿元。同期历史窗口有效 '+e.validDays+'/'+e.candidateDays+' 天，筛选和倍数均基于原始金额。';
+      function tableRow(day,isToday){
+        const note=isToday?(day.reason||'当日窗口'):(day.included?'计入均值':day.reason||'未计入');
+        const amounts=[day.amountYi,day.startYi,day.endYi].map(value=>Number.isFinite(value)
+          ?'<td title="'+value.toLocaleString('zh-CN',{maximumFractionDigits:10})+' 亿元">'+evidenceAmount(value)+'</td>':'<td>—</td>');
+        return '<tr><th scope="row">'+prettyDate(day.date)+(isToday?'（当日）':'')+'</th>'+amounts.join('')+'<td>'+esc(note)+'</td></tr>';
+      }
+      history.innerHTML='<table aria-label="逐日窗口成交"><thead><tr><th>交易日</th><th>窗口成交额</th><th>起点累计</th><th>终点累计</th><th>基线处理</th></tr></thead><tbody>'+tableRow(e.today,true)+e.peers.map(day=>tableRow(day,false)).join('')+'</tbody></table>';
+      const notes=[];
+      if(e.reason)notes.push(e.reason+'。');
+      if(filter.checked && !isHot(row))notes.push('该基金当前未满足筛选条件，明细继续随行情更新。');
+      const message=proof.querySelector('.mv-proof-note');
+      message.textContent=notes.join(' ');message.hidden=!notes.length;
+    }
     function paintHeader(){
       const focus=thead.contains(document.activeElement)?document.activeElement.dataset.order:null;
       function orderButton(key,title,unit){
@@ -970,18 +1088,43 @@ footer { padding: 8px 4px 0 }
       if(focus)[...thead.querySelectorAll('button')].find(b=>b.dataset.order===focus&&b.offsetWidth)?.focus({preventScroll:true});
     }
     function paint(){
-      const ordered=[...rows].sort((a,b)=>{
+      const focused=tbody.contains(document.activeElement)?document.activeElement.dataset.proofCode:null;
+      const hits=rows.filter(isHot);
+      const ordered=(filter.checked?hits:[...rows]).sort((a,b)=>{
         const av=a[sort],bv=b[sort];
         if(av==null||bv==null)return av==null?(bv==null?0:1):-1;
         return dir*(typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'zh'));
       });
       const max=Math.max(0,...rows.map(r=>Math.abs(num(r[sort])||0)));
-      host.querySelector('tbody').innerHTML=ordered.map(row=>'<tr>'+columns.map(([key])=>{
+      tbody.innerHTML=ordered.map(row=>'<tr>'+columns.map(([key])=>{
         const value=row[key], pct=key===sort&&typeof value==='number'&&max ? 100*Math.abs(value)/max : null;
-        return '<td data-col="'+key+'">'+(pct!==null?'<span class="mv-cellbar" style="--pct:'+pct.toFixed(1)+'%">'+cell(row,key)+'</span>':cell(row,key))+'</td>';
+        const content=cell(row,key,proofCode);
+        return '<td data-col="'+key+'">'+(pct!==null?'<span class="mv-cellbar" style="--pct:'+pct.toFixed(1)+'%">'+content+'</span>':content)+'</td>';
       }).join('')+'</tr>').join('');
+      const valid=rows.filter(r=>Number.isFinite(r.recentRatio)).length;
+      host.querySelector('.mv-match-count').textContent=filter.checked?'显示 '+ordered.length+'/'+rows.length+' 只':rows.length+' 只 ETF · '+hits.length+' 只达标';
+      empty.hidden=!filter.checked||ordered.length>0;
+      if(!empty.hidden)empty.querySelector('span').textContent=valid
+        ?'有可比数据的 '+valid+' 只基金均未达到 2 倍。'+(rows.length>valid?'其余 '+(rows.length-valid)+' 只暂无可比窗口。':'')
+        :'当前还没有可计算倍数的 15 分钟窗口。';
+      paintProof();
+      if(focused)(tbody.querySelector('[data-proof-code="'+CSS.escape(focused)+'"]')||filter).focus({preventScroll:true});
     }
-    host.querySelector('thead').onclick=e=>{
+    filter.onchange=paint;
+    function closeProof(){
+      const previous=proofCode;proofCode='';paint();
+      (tbody.querySelector('[data-proof-code="'+CSS.escape(previous)+'"]')||filter).focus();
+    }
+    tbody.onclick=e=>{
+      const trigger=e.target.closest('[data-proof-code]');if(!trigger)return;
+      if(trigger.dataset.proofCode===proofCode){closeProof();return;}
+      proofCode=trigger.dataset.proofCode;paint();
+      proof.querySelector('h4').focus({preventScroll:true});proof.scrollIntoView({block:'start'});
+    };
+    proof.querySelector('.mv-close-proof').onclick=closeProof;
+    proof.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeProof();}};
+    host.querySelector('.mv-clear-filter').onclick=()=>{filter.checked=false;paint();filter.focus();};
+    thead.onclick=e=>{
       const button=e.target.closest('button[data-order]');if(!button)return;
       const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paintHeader();paint();
     };
