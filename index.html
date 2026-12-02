@@ -14,6 +14,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
 @media(min-width:1250px){.shell{width:94.2%}}
 @media(max-width:760px){.shell{width:calc(100% - 20px);margin:10px auto 24px}.card,.masthead{border-radius:12px;padding:14px;margin-bottom:10px;scroll-margin-top:8px}.masthead{display:grid;gap:12px}.masthead nav{gap:10px;font-size:.82rem}.section-head{align-items:flex-start;flex-direction:column;gap:8px}.picker{width:100%;justify-content:space-between}.picker select{width:min(250px,75%)}.hero h1{font-size:1.6rem}.hero .eyebrow span{display:block;margin:3px 0}.legendbox{padding:10px;gap:5px 12px}.legendbox .delta{margin:0}.plot canvas{height:215px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.metric{padding:10px}.method-grid{grid-template-columns:1fr}.tabs{gap:6px}.segments button{padding:7px}.nav-toggle{right:8px;top:auto;bottom:15px}.jump-nav{top:auto;bottom:62px}.readout{font-size:.78rem}.section-end,.footline{align-items:flex-start;flex-wrap:wrap}.choicebar select{max-width:100%}.hero p{font-size:.88rem}}
 @media print{.nav-toggle,.jump-nav{display:none!important}.card{break-inside:avoid}}
+#feed-state{color:var(--muted);font-size:.82rem;font-weight:600}#feed-state[data-state=live]{color:var(--green)}#feed-state[data-state=cached]{color:#92551b}
 
 
 .mv-monitor,.mv-minutes{color:#243a32;min-width:0;font:inherit}
@@ -51,7 +52,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
 <body>
   <main class="shell">
     <header class="masthead">
-      <a class="brand" href="#market-overview"><span class="mark" aria-hidden="true">🐶</span><span><b>宽基 ETF 观察台</b><small>汪汪队 ETF 跟踪器 · 本地复刻版</small></span></a>
+      <a class="brand" href="#market-overview"><span class="mark" aria-hidden="true">🐶</span><span><b>宽基 ETF 观察台</b><small>行情、份额与资金动向</small></span></a>
       <nav aria-label="主要导航"><a href="#market-overview">资金概览</a><a href="#share-trends">份额走势</a><a href="#etf-turnover">ETF 成交</a><a href="#etf-monitor">实时监控</a><a href="#data-method">策略方法</a></nav>
     </header>
     <section class="card hero" id="market-overview">
@@ -64,7 +65,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
     <div id="sections-before"></div>
     <section class="card turnover" id="etf-turnover">
       <div class="section-head">
-        <div><h2>热门宽基 ETF 实时成交走势</h2><p id="turnover-desc">比较两个交易日同一时刻的累计成交额，观察盘中放量与缩量。</p></div>
+        <div><h2>热门宽基 ETF 实时成交走势</h2><p id="turnover-desc">比较两个交易日同一时刻的累计成交额，观察盘中放量与缩量。</p><p id="feed-state" aria-live="polite"></p></div>
         <label class="picker" id="turnover-picker">观察对象 <select id="turnover-select" aria-label="选择观察的 ETF"></select></label>
       </div>
       <div class="tabs"><span>图表视图</span><div class="segments"><button aria-pressed="true" id="compare-tab">累计对比</button><button aria-pressed="false" id="minute-tab">分钟成交与指数 <small>新</small></button></div></div>
@@ -79,7 +80,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
       <div class="section-head"><div><div class="eyebrow">计算口径</div><h2>策略方法与验算</h2><p>选一只 ETF，可查看原始输入、计算公式和本地结果。</p></div><button data-open-nav>页面导航</button></div>
       <div id="method-lab"></div><div id="method-list"></div>
     </section>
-    <footer><span>宽基 ETF 观察台 · 本地复刻版</span><a href="https://dog.etftrack.cc.cd/#etf-turnover" target="_blank" rel="noopener noreferrer">参考网站 ↗</a></footer>
+    <footer><span>宽基 ETF 观察台</span><a href="https://dog.etftrack.cc.cd/#etf-turnover" target="_blank" rel="noopener noreferrer">参考网站 ↗</a></footer>
   </main>
   <button class="nav-toggle" id="nav-toggle" aria-controls="jump-nav" aria-expanded="false">☰ 导航</button>
   <nav class="jump-nav" id="jump-nav" aria-label="页面快捷导航" hidden><div><b>页面导航</b><button aria-label="关闭导航" id="nav-close">×</button></div><div id="nav-links"></div></nav>
@@ -491,7 +492,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
       function selectPoint(e){const r=svg.getBoundingClientRect();if(r.width>0)write(Math.round((e.clientX-r.left-layout.left)/layout.width*(slots.length-1)));}
       svg.onpointermove=selectPoint;svg.onpointerdown=selectPoint;
       svg.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();write(e.key==='Home'?0:e.key==='End'?slots.length-1:selected+(e.key==='ArrowRight'?1:-1));}};
-      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh()||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
+      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh({force:true})||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
     };
     paint();disposers.push(()=>{removed=true;resize?.disconnect();});
     return {destroy};
@@ -537,14 +538,14 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
       const button=e.target.closest('button[data-order]');if(!button)return;
       const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paint();
     };
-    const refresh=async()=>{
+    const refresh=async(force=false)=>{
       if(busy||removed)return;busy=true;
       const b=host.querySelector('.mv-refresh');b.disabled=true;
-      try{if(options.refresh)data=await options.refresh()||data;if(!removed){rows=readMonitor(data);paint();showStatus('已重新读取');}}
+      try{if(options.refresh)data=await options.refresh({force})||data;if(!removed){rows=readMonitor(data);paint();showStatus('已重新读取');}}
       catch{if(!removed)showStatus('更新失败，保留上次数据');}
       finally{busy=false;if(!removed)b.disabled=false;}
     };
-    host.querySelector('.mv-refresh').onclick=refresh;
+    host.querySelector('.mv-refresh').onclick=()=>refresh(true);
     if(options.refresh){
       host.querySelector('.mv-pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'恢复刷新':'暂停刷新';showStatus();};
       const timer=setInterval(()=>{if(!document.hidden&&!paused&&host.isConnected)refresh();},15000);
@@ -553,7 +554,7 @@ h1,h2,h3,h4,p{margin:0}h2{font-size:clamp(1.15rem,1.35vw,1.45rem);line-height:1.
       disposers.push(()=>{clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);});
     }
     showStatus();paint();disposers.push(()=>{removed=true;});
-    return {destroy};
+    return {destroy,refresh};
   }
   window.MinuteViews={renderMinutePanel,renderMonitor,readAggregate,readMonitor};
 })();
@@ -593,7 +594,7 @@ const TrackerCharts = (() => {
     }
     const bounds=[limits(0),limits(1)];
     const hasRight=series.some(s=>s.axis===1);
-    let index=rows.length-1, inspect=false, left=0, width=0;
+    let index=options.initialIndex>=0 ? options.initialIndex : rows.length-1, inspect=false, left=0, width=0;
     const fraction = (row,i) => options.position ? options.position(row) : i/Math.max(rows.length-1,1);
     const axisText = n => n.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(n)<1 ? 3 : 2});
     const detailText = () => {
@@ -829,6 +830,249 @@ window.renderExtraSections = function renderExtraSections(ctx) {
 };
 
 
+/* Public HTTPS quote adapter. The browser reads CORS-enabled Tencent feeds directly. */
+(() => {
+  'use strict';
+  const source = '腾讯证券';
+  const quotesURL = 'https://qt.gtimg.cn/q=';
+  const minuteURL = 'https://ifzq.gtimg.cn/appstock/app/minute/query?code=';
+  const historyURL = 'https://web.ifzq.gtimg.cn/appstock/app/day/query?code=';
+  const symbolPattern = /^(sh|sz)\d{6}$/;
+  const yi = 100000000;
+
+  function numeric(value) {
+    if (value == null || String(value).trim() === '') return null;
+    const result = Number(value);
+    return Number.isFinite(result) ? result : null;
+  }
+
+  async function readURL(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url, {signal:controller.signal, credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer'});
+      if (!response.ok) throw new Error('行情接口 HTTP ' + response.status);
+      return await response.arrayBuffer();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function readQuotes(funds) {
+    const tickers = funds.map(fund => fund.tcode);
+    const body = new TextDecoder('gbk').decode(await readURL(quotesURL + tickers.join(',')));
+    const rows = new Map();
+    for (const line of body.split(';')) {
+      const match = /^\s*v_((?:sh|sz)\d{6})="([^"]*)"\s*$/.exec(line);
+      if (!match) continue;
+      const fields = match[2].split('~');
+      if (fields[2] !== match[1].slice(2) || !/^\d{14}$/.test(fields[30]) || !(numeric(fields[3]) > 0)) continue;
+      rows.set(match[1], fields);
+    }
+    if (!rows.size) throw new Error('报价源没有返回有效的 ETF 行情');
+    return rows;
+  }
+
+  const quoteFields = (fields, fund) => {
+    const amount = numeric(fields?.[37]); // Source quote: 万元. Matches the reference live-flow feed.
+    const raw = numeric(fields?.[35]?.split('/')[2]);
+    return {
+      code:fund.code, name:fund.name, group:fund.group,
+      date:fields?.[30]?.slice(0,8) ?? '', ts:fields?.[30] ?? '',
+      price:numeric(fields?.[3]), prev_close:numeric(fields?.[4]), volume_lots:numeric(fields?.[6]),
+      outer_lots:numeric(fields?.[7]), inner_lots:numeric(fields?.[8]), pct:numeric(fields?.[32]),
+      turnover:numeric(fields?.[38]), mktcap_yi:numeric(fields?.[45]),
+      amount_yi:amount == null ? (raw == null ? null : raw/yi) : amount/10000,
+    };
+  };
+
+  function marketClock(now, stamp) {
+    const local = new Date(now + 8*3600000);
+    const weekday = local.getUTCDay();
+    const hhmm = local.getUTCHours()*100 + local.getUTCMinutes();
+    const open = weekday > 0 && weekday < 6 && ((hhmm >= 915 && hhmm <= 1130) || (hhmm >= 1300 && hhmm <= 1505));
+    const exchangeTime = Date.UTC(+stamp.slice(0,4),+stamp.slice(4,6)-1,+stamp.slice(6,8),+stamp.slice(8,10)-8,+stamp.slice(10,12),+stamp.slice(12,14));
+    if (hhmm < 915) local.setUTCDate(local.getUTCDate()-1);
+    while ([0,6].includes(local.getUTCDay())) local.setUTCDate(local.getUTCDate()-1);
+    const expected = local.toISOString().slice(0,10).replaceAll('-','');
+    return {market_hours:open,stale:open ? now-exchangeTime > 300000 : stamp.slice(0,8) < expected};
+  }
+
+  // Both Tencent endpoints return JSON despite a text/html response type.
+  async function readSeries(url, symbols, accept, cached, onFallback) {
+    const values = {};
+    let next = 0;
+    async function worker() {
+      while (next < symbols.length) {
+        const ticker = symbols[next++];
+        try {
+          const body = await readURL(url + ticker);
+          const result = JSON.parse(new TextDecoder().decode(body));
+          if (result.code !== 0 || !accept(result,ticker)) throw new Error('分时行情日期或内容无效');
+          values[ticker] = result;
+        } catch {
+          if (accept(cached[ticker],ticker)) {
+            values[ticker] = cached[ticker];
+            onFallback?.(ticker);
+          }
+        }
+      }
+    }
+    await Promise.all(Array.from({length: Math.min(5,symbols.length)},worker));
+    return values;
+  }
+
+  function marketPoints(rows) {
+    const times = new Map();
+    for (const row of rows ?? []) {
+      if (typeof row !== 'string') continue;
+      const [time,,,amount] = row.trim().split(/\s+/);
+      if (!/^\d{4}$/.test(time) || !((time >= '0930' && time <= '1130') || (time >= '1300' && time <= '1500'))) continue;
+      const value = numeric(amount);
+      if (value != null && value >= 0) times.set(time.slice(0,2)+':'+time.slice(2),value/yi);
+    }
+    return [...times.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([time,amount_yi]) => ({time,amount_yi}));
+  }
+
+  // Minute series refresh less frequently than top-of-book quotes. Publish a
+  // separate view so monitor rows can use both timestamps without altering history.
+  function monitorQuotes(minutes, symbols, quotes, date) {
+    const view = {...minutes};
+    for (const symbol of symbols) {
+      const quote = quotes.get(symbol);
+      if (!quote || !quote[30].startsWith(date)) continue;
+      const snapshot = minutes[symbol];
+      const entry = snapshot?.data?.[symbol];
+      const existing = entry?.qt?.[symbol];
+      if (existing?.[30] > quote[30]) continue;
+      view[symbol] = {...snapshot,code:0,data:{
+        ...snapshot?.data,[symbol]:{...entry,data:entry?.data ?? {date,data:[]},qt:{...entry?.qt,[symbol]:quote}}
+      }};
+    }
+    return view;
+  }
+
+  function chartPoints(points) {
+    return points.filter((point,i) => i === points.length-1 || (+point.time.slice(3)%5 === 0 && !['09:30','13:00'].includes(point.time)));
+  }
+
+  function sumSeries(items,key) {
+    if (!items.length) return [];
+    const sums = new Map();
+    for (const item of items) {
+      for (const point of item[key]) {
+        const entry = sums.get(point.time) || {time:point.time,amount_yi:0,count:0};
+        entry.amount_yi += point.amount_yi;
+        entry.count++;
+        sums.set(point.time,entry);
+      }
+    }
+    return [...sums.values()].filter(entry => entry.count === items.length)
+      .sort((a,b) => a.time.localeCompare(b.time)).map(({time,amount_yi}) => ({time,amount_yi}));
+  }
+
+  function compareTurnover(basket, minutes, days, tradeDate) {
+    let previous = '';
+    const items = basket.items.map(({code,name,tcode}) => {
+      const record = minutes[tcode]?.data?.[tcode]?.data;
+      const today = record?.date === tradeDate ? marketPoints(record.data) : [];
+      const history = days[tcode]?.data?.[tcode]?.data ?? [];
+      const day = history.filter(d => /^\d{8}$/.test(d.date) && d.date < tradeDate && d.data?.length).sort((a,b) => b.date.localeCompare(a.date))[0];
+      if (day && day.date > previous) previous = day.date;
+      return {code,name,tcode,today,previous_date:day?.date ?? '',previous:marketPoints(day?.data)};
+    });
+    const comparable = items.filter(i => basket.default_codes.includes(i.code) && i.previous_date === previous && i.today.length && i.previous.length);
+    const aggregate = {today:chartPoints(sumSeries(comparable,'today')),previous:chartPoints(sumSeries(comparable,'previous'))};
+    for (const item of items) {
+      item.today = chartPoints(item.today);
+      item.previous = chartPoints(item.previous);
+    }
+    return {date:tradeDate, previous_date:previous, time:aggregate.today.at(-1)?.time ?? '—', source,
+      default_codes:comparable.map(i=>i.code), comparison_count:comparable.length, items, aggregate,
+      note:'腾讯分钟累计成交额，两日合计使用同一篮子，仅统计连续交易时段。'};
+  }
+
+  function create(seed) {
+    const strategy = window.ETFStrategy;
+    const base = seed.dashboard;
+    const basket = seed['live-turnover'];
+    const funds = base.etfs;
+    const minuteSymbols = Object.keys(seed.minutes);
+    const historySymbols = [...new Set([...Object.keys(seed.days),...basket.items.map(i=>i.tcode)])];
+    if (![...funds.map(f=>f.tcode),...minuteSymbols,...historySymbols].every(s=>symbolPattern.test(s))) throw new Error('ETF 行情代码无效');
+    let minutes = {}, days = {...seed.days}, minuteDate = '', minuteFetched = 0, minuteFallback = 0;
+    let latest, pending, nextFetch = 0, revision = 0;
+
+    async function refresh() {
+      const quotes = await readQuotes(funds);
+      const stamp = [...quotes.values()].map(row=>row[30]).sort().at(-1);
+      if (stamp < (latest?.['live-flow'].time ?? seed['live-flow'].time)) throw new Error('行情源暂未更新到已有快照');
+      const date = stamp.slice(0,8);
+      const now = Date.now();
+      const validMinute = (obj,code) => {
+        const record = obj?.data?.[code]?.data;
+        return record?.date === date && record.data?.length > 0;
+      };
+      const validDay = (obj,code) => obj?.data?.[code]?.data?.some(day => day.date === date && day.data?.length);
+      const needDays = historySymbols.filter(code=>!validDay(days[code],code));
+      const needMinutes = date !== minuteDate || now - minuteFetched >= 55000;
+      const fallbacks = [];
+      const [minuteUpdate, dayUpdate] = await Promise.all([
+        needMinutes ? readSeries(minuteURL,minuteSymbols,validMinute,minutes,code=>fallbacks.push(code)) : null,
+        readSeries(historyURL,needDays,validDay,days)
+      ]);
+      if (needMinutes) {
+        minutes = minuteUpdate;
+        minuteDate = date;
+        minuteFetched = now;
+        minuteFallback = fallbacks.length;
+      }
+      days = Object.fromEntries(historySymbols.map(code=>[code,dayUpdate[code] || days[code]]).filter(([code,obj])=>validDay(obj,code)));
+      const turn = compareTurnover(basket,minutes,days,date);
+      const etfs = [], items = [];
+      for (const fund of funds) {
+        const fields = quotes.get(fund.tcode);
+        const row = quoteFields(fields?.[30].startsWith(date) ? fields : null, fund);
+        if (row.ts) items.push(row);
+        // Keep dated, published shares in the seed. A quote cannot confirm a new disclosure.
+        const hist = fund.hist ?? [];
+        const eligible = hist.filter(d=>d.date < date);
+        const priorKnown = date === base.trade_date || (!!turn.previous_date && eligible.at(-1)?.date === turn.previous_date);
+        const history = priorKnown ? hist : [];
+        const avg = priorKnown ? strategy.averagePrior20(history,date).value : null;
+        etfs.push({...fund,...row,hist:history,avg20_yi:avg,source_ts:row.ts,source_name:source});
+      }
+      const flow = {date,time:stamp,items,source,core_count:funds.filter(f=>f.group==='core').length,quote_count:items.length,total_count:funds.length};
+      const dashboard = {...base,trade_date:date,etfs,source};
+      const summary = strategy.snapshotSummary(dashboard,flow);
+      Object.assign(flow,{amount_yi:summary.amountYi,buy_yi:summary.buyYi,sell_yi:summary.sellYi,net_yi:summary.netYi});
+      dashboard.summary = {...base.summary,amount_yi:summary.amountYi,active_net_yi:summary.netYi,ratio:summary.multiple,avg20_yi:summary.avg20Yi,weighted_pct:summary.weightedPct,progress:summary.progress,verdict:summary.activity};
+      const clock = marketClock(now,stamp);
+      const minuteEnds = Object.entries(minutes).map(([ticker,value]) =>
+        marketPoints(value.data[ticker].data.data).at(-1)?.time).filter(Boolean).sort();
+      const interval = clock.market_hours ? 20 : 300;
+      latest = {dashboard,'live-flow':flow,'live-turnover':turn,minutes:monitorQuotes(minutes,minuteSymbols,quotes,date),days,_meta:{
+        state:'live',...clock,revision:++revision,trade_date:date,quote_time:stamp,source,refreshing:false,
+        turnover_time:turn.time,minute_date:minuteEnds.length ? date : null, minute_time:minuteEnds[0]?.replace(':','') ?? null,
+        fetched_at:new Date().toISOString(),quote_coverage:items.length,quote_total:funds.length,
+        minute_coverage:minuteEnds.length,minute_total:minuteSymbols.length,minute_fallback_count:minuteFallback,next_poll_seconds:interval
+      }};
+      nextFetch = Date.now() + interval*1000;
+      return latest;
+    }
+
+    function read({force=false}={}) {
+      if (pending) return pending;
+      if (!force && latest && Date.now()<nextFetch) return Promise.resolve(latest);
+      pending = refresh().finally(()=>{pending=null;});
+      return pending;
+    }
+    return {read};
+  }
+  window.ETFPublicFeed = {create};
+})();
+
+
 (() => {
   'use strict';
   const D=JSON.parse(document.getElementById('snapshot').textContent);
@@ -847,7 +1091,7 @@ window.renderExtraSections = function renderExtraSections(ctx) {
   let dashboard=D.dashboard, live=D['live-flow'], turnover=D['live-turnover'];
   const latestStats=D['pool-stats-240'].rows.at(-1);
   let summary=S.snapshotSummary(dashboard,live);
-  let liveOptions={},refreshWatch=()=>{},refreshLab=()=>{},serviceInfo='';
+  let liveOptions={},refreshWatch=()=>{},refreshLab=()=>{},serviceInfo='',minuteAsOf='';
   const cards=[];
   function section(parent,id,title,description){
     const section=document.createElement('section');section.className='card';section.id=id;
@@ -866,6 +1110,7 @@ window.renderExtraSections = function renderExtraSections(ctx) {
 
   function updateOverview(){
   $('snapshot-stamp').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
+  $('feed-state').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
   const coverage=dashboard.latest_share_coverage;
   $('signal-overview').innerHTML='<div class="metrics">'+
     metric('核心池成交额',fmt(summary.amountYi)+' 亿',summary.coreCount+' 只核心 ETF')+
@@ -937,11 +1182,11 @@ window.renderExtraSections = function renderExtraSections(ctx) {
     const rows=[...new Set([...choice.today,...choice.previous].map(p=>p.time))].sort().map(t=>({label:t,today:choice.today.find(p=>p.time===t)?.amount_yi,prev:choice.previous.find(p=>p.time===t)?.amount_yi}));
     const prevDate=choice.previous_date||turnover.previous_date;
     $('turnover-meta').innerHTML=latest?'<span><i class="dot" style="background:'+red+'"></i>今日 <b>'+fmt(latest.todayYi)+' 亿</b></span><span><i class="dot" style="background:'+slate+'"></i>上一交易日 '+esc(latest.previousTime||'')+' <b>'+fmt(latest.previousYi)+' 亿</b></span><span class="delta '+cls(latest.deltaYi)+'">较上一交易日 '+signed(latest.deltaYi)+' 亿</span>':'暂无可比较的成交快照';
-    chart('turnover-chart',rows,[series('today','今日累计',red,' 亿',{zero:true,fill:'#fcf0ee'}),series('prev','上日累计',slate,' 亿',{zero:true,dash:true})],{title:'两日分时累计成交额对比',position:r=>intraFraction(r.label),ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),detail:r=>{const diff=r.today!=null&&r.prev!=null?r.today-r.prev:null;return date(turnover.date)+' 今日 '+fmt(r.today)+' 亿　·　'+date(prevDate)+' 同刻 '+fmt(r.prev)+' 亿　·　差额 '+signed(diff)+' 亿（'+signed(diff!=null&&r.prev>0?100*diff/r.prev:null,1)+'%）';}});
+    chart('turnover-chart',rows,[series('today','今日累计',red,' 亿',{zero:true,fill:'#fcf0ee'}),series('prev','上日累计',slate,' 亿',{zero:true,dash:true})],{title:'两日分时累计成交额对比',initialIndex:rows.findIndex(r=>r.label===latest?.time),position:r=>intraFraction(r.label),ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),detail:r=>{const diff=r.today!=null&&r.prev!=null?r.today-r.prev:null;return date(turnover.date)+' 今日 '+fmt(r.today)+' 亿　·　'+date(prevDate)+' 同刻 '+fmt(r.prev)+' 亿　·　差额 '+signed(diff)+' 亿（'+signed(diff!=null&&r.prev>0?100*diff/r.prev:null,1)+'%）';}});
     $('turnover-foot').textContent='比较对象　'+(selection.value==='aggregate'?turnover.items.filter(x=>turnover.default_codes.includes(x.code)).map(x=>x.name+'（'+x.code+'）').join('、'):choice.name+'（'+choice.code+'）');
     setTurnoverDate();
   }
-  function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=(serviceInfo||'本地快照')+' · '+(minute?'分钟行情见各标的时间戳':'累计成交 '+date(turnover.date)+' '+turnover.time);}
+  function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=minute?(minuteAsOf||'分钟行情见各标的时间戳'):'累计成交截至 '+date(turnover.date)+' '+turnover.time+'（北京时间）';}
   selection.onchange=compare;
   let minuteMounted=false;
   function mode(minute){
@@ -1011,44 +1256,78 @@ window.renderExtraSections = function renderExtraSections(ctx) {
   const target=location.hash&&document.getElementById(location.hash.slice(1))||$('etf-turnover');
   requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
 
-  // Only the optional loopback service supplies a live feed. File previews stay offline.
-  async function connectLocalService(){
-    if(location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
-    const read=async path=>{const res=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!res.ok)throw new Error('行情服务暂不可用');return res.json();};
-    let revision=-1,pending=null;
-    function note(meta){
-      const time=String(meta.quote_time||'');
-      const clock=time.length===14?' · 行情 '+time.slice(8,10)+':'+time.slice(10,12):'';
-      if(meta.state==='snapshot')return (meta.refreshing?'联网读取中，显示本地快照':'本地快照')+clock;
-      return (meta.stale||meta.state==='cached'?'行情缓存':'联网行情')+clock;
+  async function connectLiveService(){
+    let feed;
+    if(location.protocol==='https:'){
+      feed=window.ETFPublicFeed.create(D);
+    }else if(location.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+      const readJSON=async path=>{
+        const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw new Error('行情服务暂不可用');
+        return response.json();
+      };
+      // A generic local static server may serve just the embedded snapshot.
+      try{
+        const meta=await readJSON('/live/status');
+        if(!['snapshot','cached','live'].includes(meta.state))return;
+      }catch{return;}
+      feed={read:async({revision})=>{
+        const meta=await readJSON('/live/status');
+        return meta.revision===revision?{_meta:meta}:readJSON('/live/quotes');
+      }};
+    }else{return;}
+
+    let revision=-1,pending=null,lastOnlineTime='';
+    function showState(text,state){
+      serviceInfo=text;
+      $('feed-state').dataset.state=state;
+      updateOverview();
     }
-    async function refreshOnce(){
-      const status=await read('/live/status');
-      if(!['snapshot','cached','live'].includes(status.state)) throw new Error('不支持的服务');
-      serviceInfo=note(status);
-      if(status.revision!==revision){
-        const payload=await read('/live/quotes');
-        if(!payload['live-turnover']?.aggregate||!payload['live-flow']?.items||!payload._meta)throw new Error('更新数据不完整');
-        for(const key of ['dashboard','live-flow','live-turnover','minutes','days']) if(payload[key])D[key]=payload[key];
-        live=D['live-flow'];dashboard=D.dashboard;turnover=D['live-turnover'];summary=S.snapshotSummary(dashboard,live);
-        const old=selection.value;selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
-        if([...selection.options].some(o=>o.value===old))selection.value=old;
-        revision=payload._meta.revision;serviceInfo=note(payload._meta);compare();refreshLab();refreshWatch();
-        if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
-      }
-      updateOverview();setTurnoverDate();
+    function applyQuotes(payload){
+      if(!payload['live-turnover']?.aggregate||!payload['live-flow']?.items)throw new Error('行情响应缺少成交数据');
+      for(const key of ['dashboard','live-flow','live-turnover','minutes','days'])if(payload[key])D[key]=payload[key];
+      live=D['live-flow'];dashboard=D.dashboard;turnover=D['live-turnover'];
+      summary=S.snapshotSummary(dashboard,live);
+      const old=selection.value;
+      selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
+      if([...selection.options].some(o=>o.value===old))selection.value=old;
+      compare();refreshLab();refreshWatch();
+      if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
+    }
+    async function refreshOnce(options){
+      const payload=await feed.read({...options,revision});
+      const meta=payload._meta;
+      if(!meta||!['live','cached','snapshot'].includes(meta.state))throw new Error('行情连接异常');
+      if(meta.revision!==revision){applyQuotes(payload);revision=meta.revision;}
+      const stamp=String(meta.quote_time||'');
+      const time=stamp.length===14?stamp.slice(8,10)+':'+stamp.slice(10,12)+':'+stamp.slice(12,14):'—';
+      if(meta.state==='live')lastOnlineTime=time;
+      if(/^\d{4}$/.test(meta.minute_time||'')){
+        const through=meta.minute_time.slice(0,2)+':'+meta.minute_time.slice(2);
+        minuteAsOf='分时截至 '+date(meta.minute_date||meta.trade_date)+' '+through+'（北京时间）';
+        if(meta.minute_fallback_count>0)minuteAsOf+=' · '+meta.minute_fallback_count+' 路分时沿用上次数据';
+      }else{minuteAsOf='分时数据暂缺';}
+      setTurnoverDate();
+      const partial=Number.isInteger(meta.quote_coverage)&&meta.quote_coverage<meta.quote_total?' · 报价覆盖 '+meta.quote_coverage+'/'+meta.quote_total:'';
+      const state=meta.state==='snapshot'?'行情快照':meta.stale||meta.state==='cached'?'行情缓存':'联网行情';
+      const session=meta.state==='live'&&!meta.stale&&time>='15:00:00'?' · 已收盘':'';
+      showState(state+(meta.source?' · '+meta.source:'')+session+' · 报价 '+time+partial,meta.state==='live'&&!meta.stale?'live':'cached');
       return D;
     }
-    function refresh(){
-      if(!pending)pending=refreshOnce().catch(e=>{serviceInfo='连接中断，显示上次行情';updateOverview();setTurnoverDate();throw e;}).finally(()=>{pending=null;});
+    function refresh(options={}){
+      if(!pending)pending=refreshOnce(options).catch(error=>{
+        showState('连接中断 · '+(lastOnlineTime?'显示上次行情 '+lastOnlineTime:'显示内置快照'),'cached');
+        throw error;
+      }).finally(()=>{pending=null;});
       return pending;
     }
-    try{
-      const status=await read('/live/status');if(!['snapshot','cached','live'].includes(status.state))return;
-      liveOptions={refresh};await refresh();window.MinuteViews.renderMonitor($('monitor-body'),D,liveOptions);
-    }catch{ /* The embedded snapshot also works on an ordinary static server. */ }
+    showState('连接行情中 · 显示内置快照','connecting');
+    liveOptions={refresh};
+    const monitor=window.MinuteViews.renderMonitor($('monitor-body'),D,liveOptions);
+    if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
+    await monitor.refresh();
   }
-  connectLocalService();
+  connectLiveService();
 })();
 </script>
 </body>

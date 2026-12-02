@@ -32,7 +32,7 @@ const TrackerCharts = (() => {
     }
     const bounds=[limits(0),limits(1)];
     const hasRight=series.some(s=>s.axis===1);
-    let index=rows.length-1, inspect=false, left=0, width=0;
+    let index=options.initialIndex>=0 ? options.initialIndex : rows.length-1, inspect=false, left=0, width=0;
     const fraction = (row,i) => options.position ? options.position(row) : i/Math.max(rows.length-1,1);
     const axisText = n => n.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(n)<1 ? 3 : 2});
     const detailText = () => {

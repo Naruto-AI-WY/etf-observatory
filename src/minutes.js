@@ -197,7 +197,7 @@
       function selectPoint(e){const r=svg.getBoundingClientRect();if(r.width>0)write(Math.round((e.clientX-r.left-layout.left)/layout.width*(slots.length-1)));}
       svg.onpointermove=selectPoint;svg.onpointerdown=selectPoint;
       svg.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();write(e.key==='Home'?0:e.key==='End'?slots.length-1:selected+(e.key==='ArrowRight'?1:-1));}};
-      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh()||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
+      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh({force:true})||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
     };
     paint();disposers.push(()=>{removed=true;resize?.disconnect();});
     return {destroy};
@@ -243,14 +243,14 @@
       const button=e.target.closest('button[data-order]');if(!button)return;
       const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paint();
     };
-    const refresh=async()=>{
+    const refresh=async(force=false)=>{
       if(busy||removed)return;busy=true;
       const b=host.querySelector('.mv-refresh');b.disabled=true;
-      try{if(options.refresh)data=await options.refresh()||data;if(!removed){rows=readMonitor(data);paint();showStatus('已重新读取');}}
+      try{if(options.refresh)data=await options.refresh({force})||data;if(!removed){rows=readMonitor(data);paint();showStatus('已重新读取');}}
       catch{if(!removed)showStatus('更新失败，保留上次数据');}
       finally{busy=false;if(!removed)b.disabled=false;}
     };
-    host.querySelector('.mv-refresh').onclick=refresh;
+    host.querySelector('.mv-refresh').onclick=()=>refresh(true);
     if(options.refresh){
       host.querySelector('.mv-pause').onclick=e=>{paused=!paused;e.currentTarget.textContent=paused?'恢复刷新':'暂停刷新';showStatus();};
       const timer=setInterval(()=>{if(!document.hidden&&!paused&&host.isConnected)refresh();},15000);
@@ -259,7 +259,7 @@
       disposers.push(()=>{clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);});
     }
     showStatus();paint();disposers.push(()=>{removed=true;});
-    return {destroy};
+    return {destroy,refresh};
   }
   window.MinuteViews={renderMinutePanel,renderMonitor,readAggregate,readMonitor};
 })();

@@ -16,7 +16,7 @@
   let dashboard=D.dashboard, live=D['live-flow'], turnover=D['live-turnover'];
   const latestStats=D['pool-stats-240'].rows.at(-1);
   let summary=S.snapshotSummary(dashboard,live);
-  let liveOptions={},refreshWatch=()=>{},refreshLab=()=>{},serviceInfo='';
+  let liveOptions={},refreshWatch=()=>{},refreshLab=()=>{},serviceInfo='',minuteAsOf='';
   const cards=[];
   function section(parent,id,title,description){
     const section=document.createElement('section');section.className='card';section.id=id;
@@ -35,6 +35,7 @@
 
   function updateOverview(){
   $('snapshot-stamp').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
+  $('feed-state').textContent=(serviceInfo||'本地行情快照')+' · '+date(summary.date);
   const coverage=dashboard.latest_share_coverage;
   $('signal-overview').innerHTML='<div class="metrics">'+
     metric('核心池成交额',fmt(summary.amountYi)+' 亿',summary.coreCount+' 只核心 ETF')+
@@ -106,11 +107,11 @@
     const rows=[...new Set([...choice.today,...choice.previous].map(p=>p.time))].sort().map(t=>({label:t,today:choice.today.find(p=>p.time===t)?.amount_yi,prev:choice.previous.find(p=>p.time===t)?.amount_yi}));
     const prevDate=choice.previous_date||turnover.previous_date;
     $('turnover-meta').innerHTML=latest?'<span><i class="dot" style="background:'+red+'"></i>今日 <b>'+fmt(latest.todayYi)+' 亿</b></span><span><i class="dot" style="background:'+slate+'"></i>上一交易日 '+esc(latest.previousTime||'')+' <b>'+fmt(latest.previousYi)+' 亿</b></span><span class="delta '+cls(latest.deltaYi)+'">较上一交易日 '+signed(latest.deltaYi)+' 亿</span>':'暂无可比较的成交快照';
-    chart('turnover-chart',rows,[series('today','今日累计',red,' 亿',{zero:true,fill:'#fcf0ee'}),series('prev','上日累计',slate,' 亿',{zero:true,dash:true})],{title:'两日分时累计成交额对比',position:r=>intraFraction(r.label),ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),detail:r=>{const diff=r.today!=null&&r.prev!=null?r.today-r.prev:null;return date(turnover.date)+' 今日 '+fmt(r.today)+' 亿　·　'+date(prevDate)+' 同刻 '+fmt(r.prev)+' 亿　·　差额 '+signed(diff)+' 亿（'+signed(diff!=null&&r.prev>0?100*diff/r.prev:null,1)+'%）';}});
+    chart('turnover-chart',rows,[series('today','今日累计',red,' 亿',{zero:true,fill:'#fcf0ee'}),series('prev','上日累计',slate,' 亿',{zero:true,dash:true})],{title:'两日分时累计成交额对比',initialIndex:rows.findIndex(r=>r.label===latest?.time),position:r=>intraFraction(r.label),ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),detail:r=>{const diff=r.today!=null&&r.prev!=null?r.today-r.prev:null;return date(turnover.date)+' 今日 '+fmt(r.today)+' 亿　·　'+date(prevDate)+' 同刻 '+fmt(r.prev)+' 亿　·　差额 '+signed(diff)+' 亿（'+signed(diff!=null&&r.prev>0?100*diff/r.prev:null,1)+'%）';}});
     $('turnover-foot').textContent='比较对象　'+(selection.value==='aggregate'?turnover.items.filter(x=>turnover.default_codes.includes(x.code)).map(x=>x.name+'（'+x.code+'）').join('、'):choice.name+'（'+choice.code+'）');
     setTurnoverDate();
   }
-  function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=(serviceInfo||'本地快照')+' · '+(minute?'分钟行情见各标的时间戳':'累计成交 '+date(turnover.date)+' '+turnover.time);}
+  function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=minute?(minuteAsOf||'分钟行情见各标的时间戳'):'累计成交截至 '+date(turnover.date)+' '+turnover.time+'（北京时间）';}
   selection.onchange=compare;
   let minuteMounted=false;
   function mode(minute){
@@ -180,42 +181,76 @@
   const target=location.hash&&document.getElementById(location.hash.slice(1))||$('etf-turnover');
   requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
 
-  // Only the optional loopback service supplies a live feed. File previews stay offline.
-  async function connectLocalService(){
-    if(location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return;
-    const read=async path=>{const res=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!res.ok)throw new Error('行情服务暂不可用');return res.json();};
-    let revision=-1,pending=null;
-    function note(meta){
-      const time=String(meta.quote_time||'');
-      const clock=time.length===14?' · 行情 '+time.slice(8,10)+':'+time.slice(10,12):'';
-      if(meta.state==='snapshot')return (meta.refreshing?'联网读取中，显示本地快照':'本地快照')+clock;
-      return (meta.stale||meta.state==='cached'?'行情缓存':'联网行情')+clock;
+  async function connectLiveService(){
+    let feed;
+    if(location.protocol==='https:'){
+      feed=window.ETFPublicFeed.create(D);
+    }else if(location.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+      const readJSON=async path=>{
+        const response=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw new Error('行情服务暂不可用');
+        return response.json();
+      };
+      // A generic local static server may serve just the embedded snapshot.
+      try{
+        const meta=await readJSON('/live/status');
+        if(!['snapshot','cached','live'].includes(meta.state))return;
+      }catch{return;}
+      feed={read:async({revision})=>{
+        const meta=await readJSON('/live/status');
+        return meta.revision===revision?{_meta:meta}:readJSON('/live/quotes');
+      }};
+    }else{return;}
+
+    let revision=-1,pending=null,lastOnlineTime='';
+    function showState(text,state){
+      serviceInfo=text;
+      $('feed-state').dataset.state=state;
+      updateOverview();
     }
-    async function refreshOnce(){
-      const status=await read('/live/status');
-      if(!['snapshot','cached','live'].includes(status.state)) throw new Error('不支持的服务');
-      serviceInfo=note(status);
-      if(status.revision!==revision){
-        const payload=await read('/live/quotes');
-        if(!payload['live-turnover']?.aggregate||!payload['live-flow']?.items||!payload._meta)throw new Error('更新数据不完整');
-        for(const key of ['dashboard','live-flow','live-turnover','minutes','days']) if(payload[key])D[key]=payload[key];
-        live=D['live-flow'];dashboard=D.dashboard;turnover=D['live-turnover'];summary=S.snapshotSummary(dashboard,live);
-        const old=selection.value;selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
-        if([...selection.options].some(o=>o.value===old))selection.value=old;
-        revision=payload._meta.revision;serviceInfo=note(payload._meta);compare();refreshLab();refreshWatch();
-        if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
-      }
-      updateOverview();setTurnoverDate();
+    function applyQuotes(payload){
+      if(!payload['live-turnover']?.aggregate||!payload['live-flow']?.items)throw new Error('行情响应缺少成交数据');
+      for(const key of ['dashboard','live-flow','live-turnover','minutes','days'])if(payload[key])D[key]=payload[key];
+      live=D['live-flow'];dashboard=D.dashboard;turnover=D['live-turnover'];
+      summary=S.snapshotSummary(dashboard,live);
+      const old=selection.value;
+      selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
+      if([...selection.options].some(o=>o.value===old))selection.value=old;
+      compare();refreshLab();refreshWatch();
+      if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
+    }
+    async function refreshOnce(options){
+      const payload=await feed.read({...options,revision});
+      const meta=payload._meta;
+      if(!meta||!['live','cached','snapshot'].includes(meta.state))throw new Error('行情连接异常');
+      if(meta.revision!==revision){applyQuotes(payload);revision=meta.revision;}
+      const stamp=String(meta.quote_time||'');
+      const time=stamp.length===14?stamp.slice(8,10)+':'+stamp.slice(10,12)+':'+stamp.slice(12,14):'—';
+      if(meta.state==='live')lastOnlineTime=time;
+      if(/^\d{4}$/.test(meta.minute_time||'')){
+        const through=meta.minute_time.slice(0,2)+':'+meta.minute_time.slice(2);
+        minuteAsOf='分时截至 '+date(meta.minute_date||meta.trade_date)+' '+through+'（北京时间）';
+        if(meta.minute_fallback_count>0)minuteAsOf+=' · '+meta.minute_fallback_count+' 路分时沿用上次数据';
+      }else{minuteAsOf='分时数据暂缺';}
+      setTurnoverDate();
+      const partial=Number.isInteger(meta.quote_coverage)&&meta.quote_coverage<meta.quote_total?' · 报价覆盖 '+meta.quote_coverage+'/'+meta.quote_total:'';
+      const state=meta.state==='snapshot'?'行情快照':meta.stale||meta.state==='cached'?'行情缓存':'联网行情';
+      const session=meta.state==='live'&&!meta.stale&&time>='15:00:00'?' · 已收盘':'';
+      showState(state+(meta.source?' · '+meta.source:'')+session+' · 报价 '+time+partial,meta.state==='live'&&!meta.stale?'live':'cached');
       return D;
     }
-    function refresh(){
-      if(!pending)pending=refreshOnce().catch(e=>{serviceInfo='连接中断，显示上次行情';updateOverview();setTurnoverDate();throw e;}).finally(()=>{pending=null;});
+    function refresh(options={}){
+      if(!pending)pending=refreshOnce(options).catch(error=>{
+        showState('连接中断 · '+(lastOnlineTime?'显示上次行情 '+lastOnlineTime:'显示内置快照'),'cached');
+        throw error;
+      }).finally(()=>{pending=null;});
       return pending;
     }
-    try{
-      const status=await read('/live/status');if(!['snapshot','cached','live'].includes(status.state))return;
-      liveOptions={refresh};await refresh();window.MinuteViews.renderMonitor($('monitor-body'),D,liveOptions);
-    }catch{ /* The embedded snapshot also works on an ordinary static server. */ }
+    showState('连接行情中 · 显示内置快照','connecting');
+    liveOptions={refresh};
+    const monitor=window.MinuteViews.renderMonitor($('monitor-body'),D,liveOptions);
+    if(minuteMounted)window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);
+    await monitor.refresh();
   }
-  connectLocalService();
+  connectLiveService();
 })();
