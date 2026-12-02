@@ -69,6 +69,45 @@
 .mv-filter {display:inline-flex;align-items:center;gap:7px;min-height:34px;color:var(--mv-ink);font-size:.86rem;font-weight:650;cursor:pointer}
 .mv-hot-only {flex:none;width:16px;height:16px;margin:0;accent-color:var(--mv-accent);cursor:pointer}
 .mv-match-count {color:var(--mv-muted)}
+.mv-episodes-toggle,.mv-proof-latest {
+  min-height:34px;padding:4px 10px;border:1px solid #aac4c7;border-radius:6px;
+  color:var(--mv-accent);background:white;font-size:.82rem;font-weight:650;
+}
+.mv-episodes-toggle {display:inline-flex;align-items:center;gap:8px}
+.mv-proof-latest {margin-top:5px}
+.mv-episodes-toggle::after {
+  content:'';width:6px;height:6px;margin:-3px 2px 0 0;border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+.mv-episodes-toggle[aria-expanded=true]::after {margin-top:3px;transform:rotate(225deg)}
+.mv-episodes-toggle[aria-expanded=true],.mv-episodes-toggle:hover,.mv-proof-latest:hover {background:#e9f4f2;border-color:#81aaa6}
+.mv-episodes {min-width:0;margin:8px 0 14px;padding:14px 16px;border:1px solid #cbdcde;border-radius:8px}
+.mv-episodes[hidden] {display:none}
+.mv-episodes-head {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.mv-episodes-head h4 {color:var(--mv-ink);font-size:1rem;line-height:1.45}
+.mv-episodes-meta,.mv-episodes-hint,.mv-episodes-empty {color:var(--mv-muted);font-size:.82rem;line-height:1.6}
+.mv-episodes-hint {margin-block:3px 8px}
+.mv-episodes-list {
+  max-width:100%;max-height:min(25rem,56vh);overflow:auto;border:1px solid var(--mv-line);
+  border-radius:6px;scrollbar-color:#a4b9bf #f1f5f6;
+}
+.mv-episodes-list table {width:100%;border-collapse:separate;border-spacing:0;font-size:.86rem;white-space:nowrap}
+.mv-episodes-list th,.mv-episodes-list td {padding:5px 12px;border:0;border-bottom:1px solid var(--mv-line);text-align:right}
+.mv-episodes-list thead th {position:sticky;top:0;z-index:2;padding-block:7px;background:#eaf1f3;color:var(--mv-muted);font-size:.79rem}
+.mv-episodes-list :is(th,td):first-child {position:sticky;left:0;text-align:left;border-right:1px solid var(--mv-line)}
+.mv-episodes-list tbody th {top:auto;z-index:1;background:white}
+.mv-episodes-list thead th:first-child {z-index:3}
+.mv-episodes-list tbody tr:nth-child(even)>* {background:#f7fafb}
+.mv-episodes-list tbody tr:last-child>* {border-bottom:0}
+.mv-episodes-list strong,.mv-episodes-list small {display:block}
+.mv-episodes-list strong {color:var(--mv-ink);font-weight:650;line-height:1.3}
+.mv-episodes-list small {color:var(--mv-muted);font-size:.74rem;line-height:1.35;font-weight:450}
+.mv-episode-peak {
+  min-height:28px;padding:1px 4px;border:0;border-radius:3px;background:transparent;
+  color:var(--mv-accent);font:inherit;font-weight:680;text-decoration:underline;text-underline-offset:3px;
+}
+.mv-episode-peak:hover,.mv-episode-peak[aria-expanded=true] {background:#dbece9;color:#034944}
+.mv-episodes-empty {padding:9px 12px;background:#f4f7f8;border-radius:6px}
 .mv-empty {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px;padding:10px 12px;background:#f4f7f8;border-radius:6px;font-size:.86rem}
 .mv-empty .mv-clear-filter,.mv-close-proof {min-height:32px;padding:4px 10px;border:1px solid #aac4c7;border-radius:6px;background:white;color:var(--mv-accent);font-size:.82rem;font-weight:650}
 .mv-proof-trigger {min-height:28px;padding:2px 4px;border:0;border-radius:3px;background:transparent;color:var(--mv-accent);font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
@@ -147,6 +186,11 @@
   .mv-help summary,.mv-members summary {min-height:42px}
   .mv-table-tools {font-size:.74rem}
   .mv-filter {min-height:38px;font-size:.83rem}
+  .mv-episodes-toggle,.mv-proof-latest {min-height:38px}
+  .mv-episodes {padding:10px 9px}
+  .mv-episodes-list th,.mv-episodes-list td {padding-inline:7px}
+  .mv-episodes-list tbody th strong {width:98px;white-space:normal;overflow-wrap:anywhere}
+  .mv-episode-peak {min-height:34px}
   .mv-proof-trigger {min-height:32px}
   .mv-window-proof {padding:10px 9px}
   .mv-proof-stats {gap:6px}
