@@ -110,7 +110,8 @@
 
   function drawMinuteChart(svg, model, selected) {
     const W=Math.max(280, svg.getBoundingClientRect().width || 900), H=W<550?222:260;
-    const left=W<550?33:52,right=W<550?39:57,top=24,bottom=H-28, width=W-left-right;
+    const compact=W<550;
+    const left=compact?34:52,right=compact?40:57,top=26,bottom=H-27, width=W-left-right;
     const x=i=>left+width*i/(slots.length-1);
     const present=model.points.filter(p=>Number.isFinite(p.amount));
     const indexes=model.points.filter(p=>Number.isFinite(p.index));
@@ -124,21 +125,23 @@
     const maxCum=Math.max(1,...cumulative)*1.06;
     const y=(v,min,max)=>bottom-(v-min)/(max-min)*(bottom-top);
     const parts=[];
-    const label=(xp,yp,t,anchor='start',color='#6f807b')=>'<text x="'+xp+'" y="'+yp+'" text-anchor="'+anchor+'" fill="'+color+'">'+esc(t)+'</text>';
+    const label=(xp,yp,t,anchor='start',color='#526772')=>'<text x="'+xp+'" y="'+yp+'" text-anchor="'+anchor+'" fill="'+color+'">'+esc(t)+'</text>';
+    parts.push(label(left-5,12,'亿元','end'),label(W-right+5,12,'点'));
     for(let i=0;i<=3;i++){
       const yt=bottom-(bottom-top)*i/3;
-      parts.push('<line x1="'+left+'" y1="'+yt+'" x2="'+(W-right)+'" y2="'+yt+'" stroke="#e3eae6"/>',
-        label(left-7,yt+3,fmt(maxAmount*i/3,1),'end'),label(W-right+6,yt+3,fmt(idxLo+(idxHi-idxLo)*i/3,0)));
+      parts.push('<line x1="'+left+'" y1="'+yt+'" x2="'+(W-right)+'" y2="'+yt+'" stroke="#dde6ea" stroke-dasharray="'+(i?'3 4':'none')+'"/>',
+        label(left-6,yt+3,present.length?fmt(maxAmount*i/3,1):'—','end'),label(W-right+6,yt+3,indexes.length?fmt(idxLo+(idxHi-idxLo)*i/3,0):'—'));
     }
-    [[0,'09:30'],[60,'10:30'],[120,'11:30 / 13:00'],[181,'14:00'],[241,'15:00']].forEach(([i,t])=>{
+    const sessionLabels=compact?[[0,'09:30'],[120,'11:30 / 13:00'],[241,'15:00']]:[[0,'09:30'],[60,'10:30'],[120,'11:30 / 13:00'],[181,'14:00'],[241,'15:00']];
+    sessionLabels.forEach(([i,t])=>{
       parts.push(label(x(i),H-4,t,i===0?'start':i===241?'end':'middle'));
     });
     const barWidth=Math.max(0.7,width/slots.length*.77);
     for(const [i,p] of model.points.entries()) if(Number.isFinite(p.amount)) {
       const yv=y(p.amount,0,maxAmount);
-      parts.push('<rect x="'+(x(i)-barWidth/2)+'" y="'+yv+'" width="'+barWidth+'" height="'+Math.max(0,bottom-yv)+'" fill="#90aed3"/>');
+      parts.push('<rect x="'+(x(i)-barWidth/2)+'" y="'+yv+'" width="'+barWidth+'" height="'+Math.max(0,bottom-yv)+'" fill="#7797b8"/>');
     }
-    for(const [key,min,max,color] of [['cumulative',0,maxCum,'#536f62'],['index',idxLo,idxHi,'#cf651c']]) {
+    for(const [key,min,max,color] of [['cumulative',0,maxCum,'#08706c'],['index',idxLo,idxHi,'#b46619']]) {
       let path='',restart=true;
       for(const [i,p] of model.points.entries()) {
         if(!Number.isFinite(p[key])) {restart=true;continue;}
@@ -152,15 +155,15 @@
       const xp=x(slots.indexOf(p.minute)),yp=y(p[key],min,max);
       const txt=t+' '+(key==='amount'?clock(p.minute)+' ':'')+fmt(p[key])+(key==='amount'?' 亿':'');
       const anchor=xp>W-right-65?'end':xp<left+60?'start':'middle';
-      const compactHigh=W<550 && t==='最高';
-      const labelY=t==='最低'||compactHigh?Math.min(bottom-2,yp+16):Math.max(12,yp-8);
-      parts.push('<circle cx="'+xp+'" cy="'+yp+'" r="3" fill="'+color+'"/>',label(xp,labelY,txt,anchor,color));
+      const labelY=t==='最低'?Math.min(bottom-2,yp+16):Math.max(14,yp-8);
+      parts.push('<circle cx="'+xp+'" cy="'+yp+'" r="3" fill="'+color+'"><title>'+esc(txt)+'</title></circle>');
+      if(!compact)parts.push('<g class="mv-point-label">'+label(xp,labelY,txt,anchor,color)+'</g>');
     }
-    parts.push('<line class="mv-cursor" x1="'+x(selected)+'" x2="'+x(selected)+'" y1="'+top+'" y2="'+bottom+'" stroke="#698778" stroke-dasharray="3 3" visibility="hidden"/>');
+    parts.push('<line class="mv-cursor" x1="'+x(selected)+'" x2="'+x(selected)+'" y1="'+top+'" y2="'+bottom+'" stroke="#355870" stroke-dasharray="3 3" visibility="hidden"/>');
     svg.setAttribute('viewBox','0 0 '+W+' '+H);
     svg.style.height=H+'px';
     svg.innerHTML=parts.join('');
-    return {x,left,width};
+    return {x,left,width,peak,peakIndex,lowIndex};
   }
   function startPanel(host) {
     if(typeof host==='string') host=document.querySelector(host);
@@ -180,37 +183,67 @@
       const available=m.valid.length,total=m.series.length;
       const latest=m.latest;
       const lastAmount=latest?.cumulative;
-      host.innerHTML='<div class="mv-minutes"><div class="mv-info"><small>'+prettyDate(m.date)+' · 两组名单去重 '+total+' 只 · 当日分时可用 '+available+'/'+total+' 只</small><strong>累计 '+fmt(lastAmount)+' 亿 · 上证 '+fmt(latest?.index)+'（'+percent(m.indexChange)+'）</strong><button type="button" class="mv-reload">'+(options.refresh?'刷新':'重读快照')+'</button></div><details class="mv-members"><summary>查看 '+total+' 只 ETF 名单</summary><div>'+m.series.map(s=>'<span>'+esc(s.name)+' <small>'+esc(s.key.slice(2))+(s.date!==m.date||!s.points.size?' · 缺数据':'')+'</small></span>').join('')+'</div></details><div class="mv-legend"><span><i></i>每分钟成交额 · 左轴</span><span><i></i>上证指数 · 右轴</span><span><i></i>累计成交额 · 独立尺度</span></div><svg class="mv-plot" role="img" tabindex="0" aria-label="每分钟成交额和上证指数。用左右方向键查看相邻时点"></svg><div class="mv-detail" aria-live="polite"></div><details class="mv-help"><summary>图表怎么看？ETF 范围是什么？</summary><p>两组 ETF 名单按代码去重。柱高为相邻交易分钟累计成交额之差，开盘首柱包含竞价。指数与累计成交额各用独立尺度。分钟缺失或累计值回退时，该分钟柱留空。</p><p>成交额反映交易活跃度，无法据此识别交易账户。</p></details></div>';
+      const previous=host.querySelector('.mv-minutes');
+      const priorSelection=previous?.dataset.date===m.date ? num(previous.dataset.selected) : null;
+      const keptOpen=new Set([...host.querySelectorAll('details[open]')].map(el=>el.className));
+      const oldFocus=host.contains(document.activeElement)?document.activeElement:null;
+      const focusSelector=['.mv-plot','.mv-reload','.mv-members summary','.mv-help summary'].find(selector=>oldFocus?.matches(selector));
+      const members=m.series.map(s=>'<span>'+esc(s.name)+' <small>'+esc(s.key.slice(2))+(s.date!==m.date||!s.points.size?' · 缺数据':'')+'</small></span>').join('');
+      host.innerHTML='<div class="mv-minutes" data-date="'+esc(m.date)+'">'+
+        '<div class="mv-info"><div class="mv-sum"><div><span>ETF 累计成交额</span><strong>'+fmt(lastAmount)+' <small>亿元</small></strong></div>'+
+          '<div><span>上证指数</span><strong>'+fmt(latest?.index)+' <small>点</small></strong><em class="'+(m.indexChange<0?'mv-down':m.indexChange>0?'mv-up':'')+'">'+percent(m.indexChange)+'</em></div></div>'+
+          '<div class="mv-asof"><span>'+prettyDate(m.date)+' · 分时覆盖 '+available+'/'+total+' 只</span><button type="button" class="mv-reload">'+(options.refresh?'刷新':'重读快照')+'</button></div></div>'+
+        '<div class="mv-legend"><span><i></i>分钟成交额 · 左轴</span><span><i></i>上证指数 · 右轴</span><span><i></i>累计成交额 · 独立尺度</span></div>'+
+        '<svg class="mv-plot" role="img" tabindex="0" aria-label="每分钟成交额和上证指数。用左右方向键查看相邻时点"></svg>'+
+        '<div class="mv-detail" aria-live="polite"><div class="mv-values"><div class="mv-at"><span>交易时点</span><b></b></div><div><span>分钟成交额</span><b></b></div><div><span>累计成交额</span><b></b></div><div><span>上证指数</span><b></b></div></div><small class="mv-coverage" hidden></small></div>'+
+        '<div class="mv-feedback" role="status"></div><details class="mv-members"><summary>查看 '+total+' 只 ETF 名单</summary><div>'+members+'</div></details>'+
+        '<details class="mv-help"><summary>分时图与统计范围</summary><p>两组 ETF 名单按代码去重。每根柱表示相邻交易分钟的成交额，开盘首柱包含竞价。上证指数与累计成交额各用独立尺度。分钟缺失或累计值回退时，该分钟柱留空。</p>'+
+        '<p class="mv-extrema"></p><p>成交额反映交易活跃度，无法据此识别交易账户。</p></details></div>';
+      for(const el of host.querySelectorAll('details'))el.open=keptOpen.has(el.className);
       const svg=host.querySelector('svg'), detail=host.querySelector('.mv-detail');
-      let selected=latest ? slots.indexOf(latest.minute) : 0, layout;
+      const valueCells=detail.querySelectorAll('.mv-values b'),coverage=detail.querySelector('.mv-coverage');
+      let selected=priorSelection ?? (latest ? slots.indexOf(latest.minute) : 0), cursorShown=priorSelection!==null, layout;
       const write=(i,cursor=true)=>{
         selected=Math.min(slots.length-1,Math.max(0,i));
+        cursorShown=cursor;
+        const container=host.querySelector('.mv-minutes');
+        if(cursor)container.dataset.selected=selected;else delete container.dataset.selected;
         const p=m.points[selected];
-        detail.textContent=prettyDate(m.date)+' '+clock(p.minute)+' · 分钟成交 '+fmt(p.amount)+' 亿 · 累计成交 '+fmt(p.cumulative)+' 亿 · 上证指数 '+fmt(p.index)+' 点'+(p.increments<total?' · 分钟覆盖 '+p.increments+'/'+total+' 只':'');
+        const values=[clock(p.minute),fmt(p.amount)+' 亿',fmt(p.cumulative)+' 亿',fmt(p.index)+' 点'];
+        values.forEach((v,j)=>{if(valueCells[j].textContent!==v)valueCells[j].textContent=v;});
+        coverage.hidden=p.increments>=total;
+        coverage.textContent=coverage.hidden?'':'分钟成交覆盖 '+p.increments+'/'+total+' 只';
         const marker=svg.querySelector('.mv-cursor');
         if(marker&&layout){marker.setAttribute('x1',layout.x(selected));marker.setAttribute('x2',layout.x(selected));marker.setAttribute('visibility',cursor?'visible':'hidden');}
       };
-      const redraw=()=>{layout=drawMinuteChart(svg,m,selected);write(selected,false);};
+      const redraw=()=>{
+        layout=drawMinuteChart(svg,m,selected);
+        const extrema=[[layout.peak,'分钟成交峰值','amount',' 亿'],[layout.peakIndex,'指数最高','index',' 点'],[layout.lowIndex,'指数最低','index',' 点']];
+        host.querySelector('.mv-extrema').textContent=extrema.filter(([p])=>p).map(([p,title,key,unit])=>title+' '+fmt(p[key])+unit+'（'+clock(p.minute)+'）').join('，');
+        write(selected,cursorShown);
+      };
       redraw();
       resize=new ResizeObserver(redraw);
       resize.observe(host);
       function selectPoint(e){const r=svg.getBoundingClientRect();if(r.width>0)write(Math.round((e.clientX-r.left-layout.left)/layout.width*(slots.length-1)));}
       svg.onpointermove=selectPoint;svg.onpointerdown=selectPoint;
       svg.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();write(e.key==='Home'?0:e.key==='End'?slots.length-1:selected+(e.key==='ArrowRight'?1:-1));}};
-      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh({force:true})||data;if(!removed){paint();host.querySelector('.mv-detail').textContent+=' · 已重新读取';}}catch{if(!removed){detail.textContent+=' · 更新失败，保留上次数据';b.disabled=false;}}};
+      if(focusSelector)host.querySelector(focusSelector)?.focus({preventScroll:true});
+      host.querySelector('.mv-reload').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(options.refresh)data=await options.refresh({force:true})||data;if(!removed){paint();host.querySelector('.mv-feedback').textContent='已重新读取';}}catch{if(!removed){host.querySelector('.mv-feedback').textContent='更新失败，保留上次数据';b.disabled=false;}}};
     };
     paint();disposers.push(()=>{removed=true;resize?.disconnect();});
     return {destroy};
   }
 
-  const columns=[['name','名称'],['code','代码'],['price','现价'],['change','涨跌幅'],['amount','当日成交额(亿)'],['yesterday','昨日成交额(亿)'],['average','近4日均额(亿)'],['ratio','同刻倍数'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']];
+  const columns=[['name','基金名称'],['code','代码'],['ratio','同刻倍数'],['amount','当日成交额','亿元'],['price','现价','元'],['change','涨跌幅'],['yesterday','昨日成交额','亿元'],['average','近4日均额','亿元'],['best','最强15分钟'],['duration','最长放量'],['time','行情时间'],['status','状态']];
   function cell(row,key) {
     const v=row[key];if(v==null)return '—';
     switch(key){
+      case 'name':return '<span class="mv-name">'+esc(v)+'</span><small class="mv-mobile-code">'+esc(row.code)+'</small>';
       case 'price':return fmt(v,3);
       case 'change':return '<span class="'+(v<0?'mv-down':v>0?'mv-up':'')+'">'+percent(v)+'</span>';
       case 'ratio':return fmt(v)+'×';
-      case 'best':return '<small>'+clock(row.bestTime)+'</small> '+fmt(v)+'×';
+      case 'best':return fmt(v)+'× <small>'+clock(row.bestTime)+'</small>';
       case 'duration':return v?v+'分':'—';
       case 'status':return '<span class="mv-state">'+esc(v)+'</span>';
       case 'amount':case 'yesterday':case 'average':return fmt(v);
@@ -220,9 +253,29 @@
   function renderMonitor(target,D,options={}) {
     const {host,disposers,destroy}=startPanel(target);
     let data=D,rows=readMonitor(data),sort='ratio',dir=-1,paused=false,busy=false,removed=false;
-    host.innerHTML='<div class="mv-monitor"><div class="mv-head"><h3>ETF实时监控</h3><div><small role="status"></small><button type="button" class="mv-refresh">'+(options.refresh?'立即刷新':'重读快照')+'</button>'+(options.refresh?'<button type="button" class="mv-pause">暂停刷新</button>':'')+'</div></div><details class="mv-help"><summary>ETF 实时监控怎么看？</summary><p>同刻倍数对比最新已结束分钟与历史同一时刻的平均累计成交额。前四个交易日中，仅计入有收盘记录的日期。最强15分钟标出相对历史同期放量最多的窗口；最长放量记录连续达到 2 倍的分钟数，午休分段计算。</p></details><div class="mv-scroll" tabindex="0" role="region" aria-label="ETF 实时行情，可左右滚动"><table><thead></thead><tbody></tbody></table></div><p class="mv-note">当日成交额取最新报价，同刻倍数按已结束分钟与此前最多4个完整交易日对比。最强15分钟比较同一交易时段两个端点间的成交额，最长放量记录窗口倍数连续达到2倍的分钟数。缺少数据的指标留空。手机可左右滑动表格。</p></div>';
+    host.innerHTML='<div class="mv-monitor"><div class="mv-head"><div class="mv-title"><h3>ETF 实时监控</h3><small role="status"></small></div>'+
+      '<div class="mv-actions"><button type="button" class="mv-refresh">'+(options.refresh?'立即刷新':'重读快照')+'</button>'+(options.refresh?'<button type="button" class="mv-pause">暂停刷新</button>':'')+'</div></div>'+
+      '<div class="mv-table-tools"><span>'+rows.length+' 只 ETF</span><span class="mv-swipe-hint" hidden>左右滑动查看更多指标 <b aria-hidden="true">↔</b></span></div>'+
+      '<div class="mv-scroll" tabindex="0" role="region" aria-label="ETF 实时行情，可左右滚动"><table aria-label="ETF 实时监控"><thead></thead><tbody></tbody></table></div>'+
+      '<details class="mv-help"><summary>监控指标与计算口径</summary><p>当日成交额取最新报价。同刻倍数将最新已结束分钟的累计成交额与历史同一时刻的平均值比较。前四个交易日中，仅计入有收盘记录的日期。</p>'+
+      '<p>最强15分钟标出相对历史同期放量最多的窗口。最长放量记录窗口倍数连续达到 2 倍的分钟数，午休分段计算。缺少数据的指标显示为破折号。</p></details></div>';
     const status=host.querySelector('[role=status]');
     const showStatus=(suffix='')=>{status.textContent=prettyDate(rows.map(r=>r.date).sort().at(-1))+' · '+(options.refresh?(paused?'已暂停':'每15秒刷新'):'本地行情快照')+(suffix?' · '+suffix:'');};
+    const thead=host.querySelector('thead');
+    function paintHeader(){
+      const focus=thead.contains(document.activeElement)?document.activeElement.dataset.order:null;
+      function orderButton(key,title,unit){
+        const icon=sort===key?(dir<0?'↓':'↑'):'↕';
+        return '<button type="button" data-order="'+key+'"'+(unit?' class="mv-has-unit"':'')+'><span>'+title+'</span>'+(unit?'<small>'+unit+'</small>':'')+'<i aria-hidden="true">'+icon+'</i></button>';
+      }
+      const sorting=key=>sort===key?' aria-sort="'+(dir<0?'descending':'ascending')+'"':'';
+      thead.innerHTML='<tr>'+columns.map(([key,title,unit])=>{
+        if(key==='name')return '<th scope="col"><span>'+title+'</span><span class="mv-mobile-code">'+orderButton('code','代码')+'</span></th>';
+        if(['time','status'].includes(key))return '<th scope="col">'+title+'</th>';
+        return '<th scope="col" data-col="'+key+'"'+sorting(key)+'>'+orderButton(key,title,unit)+'</th>';
+      }).join('')+'</tr>';
+      if(focus)[...thead.querySelectorAll('button')].find(b=>b.dataset.order===focus&&b.offsetWidth)?.focus({preventScroll:true});
+    }
     function paint(){
       const ordered=[...rows].sort((a,b)=>{
         const av=a[sort],bv=b[sort];
@@ -230,18 +283,14 @@
         return dir*(typeof av==='number'?av-bv:String(av).localeCompare(String(bv),'zh'));
       });
       const max=Math.max(0,...rows.map(r=>Math.abs(num(r[sort])||0)));
-      host.querySelector('thead').innerHTML='<tr>'+columns.map(([key,t])=>{
-        if(['name','time','status'].includes(key))return '<th scope="col">'+t+'</th>';
-        return '<th scope="col"'+(sort===key?' aria-sort="'+(dir<0?'descending':'ascending')+'"':'')+'><button type="button" data-order="'+key+'">'+t+(sort===key?(dir<0?' ▾':' ▴'):'')+'</button></th>';
-      }).join('')+'</tr>';
       host.querySelector('tbody').innerHTML=ordered.map(row=>'<tr>'+columns.map(([key])=>{
         const value=row[key], pct=key===sort&&typeof value==='number'&&max ? 100*Math.abs(value)/max : null;
-        return '<td>'+(pct!==null?'<span class="mv-cellbar" style="--pct:'+pct.toFixed(1)+'%">'+cell(row,key)+'</span>':cell(row,key))+'</td>';
+        return '<td data-col="'+key+'">'+(pct!==null?'<span class="mv-cellbar" style="--pct:'+pct.toFixed(1)+'%">'+cell(row,key)+'</span>':cell(row,key))+'</td>';
       }).join('')+'</tr>').join('');
     }
     host.querySelector('thead').onclick=e=>{
       const button=e.target.closest('button[data-order]');if(!button)return;
-      const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paint();
+      const next=button.dataset.order;dir=sort===next?-dir:next==='code'?1:-1;sort=next;paintHeader();paint();
     };
     const refresh=async(force=false)=>{
       if(busy||removed)return;busy=true;
@@ -258,7 +307,11 @@
       document.addEventListener('visibilitychange',onVisible);
       disposers.push(()=>{clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);});
     }
-    showStatus();paint();disposers.push(()=>{removed=true;});
+    showStatus();paintHeader();paint();
+    const scrollArea=host.querySelector('.mv-scroll'),swipeHint=host.querySelector('.mv-swipe-hint');
+    const fitHint=new ResizeObserver(()=>{swipeHint.hidden=scrollArea.scrollWidth<=scrollArea.clientWidth+1;});
+    fitHint.observe(scrollArea);
+    disposers.push(()=>{removed=true;fitHint.disconnect();});
     return {destroy,refresh};
   }
   window.MinuteViews={renderMinutePanel,renderMonitor,readAggregate,readMonitor};

@@ -1,78 +1,249 @@
-// Independent canvas chart. Rows may contain gaps and two differently scaled axes.
+// The same chart renders intraday comparisons and single- or dual-axis history.
 const TrackerCharts = (() => {
   const dispose = new WeakMap();
+  const numeric = Number.isFinite;
+  const format = (value, digits) => value.toLocaleString('zh-CN', {maximumFractionDigits:digits});
+
+  function axisFor(rows, lines) {
+    let min = Infinity, max = -Infinity;
+    for (const line of lines) {
+      for (const row of rows) {
+        const value = row[line.key];
+        if (!numeric(value)) continue;
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+    }
+    if (!numeric(min)) return null;
+    if (lines.some(line => line.zero || line.bar)) {
+      min = Math.min(min, 0);
+      max = Math.max(max, 0);
+    }
+    if (min === max) {
+      const pad = Math.abs(min) * .02 || 1;
+      min -= pad;
+      max += pad;
+    }
+    const rough = (max - min) / 4, power = 10 ** Math.floor(Math.log10(rough));
+    const step = ([1, 2, 2.5, 5, 10].find(n => n >= rough / power) || 10) * power;
+    const first = Math.floor(min / step), last = Math.ceil(max / step);
+    const digits = Math.min(12, Math.max(0, 1 - Math.floor(Math.log10(step))));
+    const ticks = Array.from({length:last-first+1}, (_, i) => {
+      const value = (first + i) * step;
+      return {value, label:format(value, digits)};
+    });
+    const unit = (lines[0].unit || '').trim();
+    return {min:first*step, max:last*step, ticks, unit:unit === '亿' ? '亿元' : unit};
+  }
+
+  function chartKeys(series, dual) {
+    const keys = document.createElement('div');
+    keys.className = 'chart-keys';
+    for (const s of series) {
+      const name = s.name.replace(/\s*·\s*[左右]轴$/, '');
+      const axis = dual ? (s.axis === 1 ? ' · 右轴' : ' · 左轴') : '';
+      const entries = s.bar && s.negative ? [[name + '（正）', s.color], [name + '（负）', s.negative]] : [[name, s.color]];
+      for (const [label, color] of entries) {
+        const key = document.createElement('span'), swatch = document.createElement('i');
+        key.className = 'chart-key';
+        swatch.className = 'chart-swatch' + (s.bar ? ' is-bar' : '');
+        swatch.setAttribute('aria-hidden', 'true');
+        if (s.bar) swatch.style.backgroundColor = color;
+        else swatch.style.borderTop = '2px ' + (s.dash ? 'dashed ' : 'solid ') + color;
+        key.append(swatch, label + axis);
+        keys.append(key);
+      }
+    }
+    return keys;
+  }
+
   function mount(host, rows, series, options = {}) {
-    dispose.get(host)?.();
+    const previous = dispose.get(host)?.(options.inspectionKey);
+    dispose.delete(host);
     host.replaceChildren();
     if (!rows.length) { host.textContent = '当前区间没有可显示的数据。'; return; }
-    const plot = document.createElement('div');
+    const plot = document.createElement('div'), canvas = document.createElement('canvas'), detail = document.createElement('div');
     plot.className = 'plot' + (options.compact ? ' readout-compact' : '');
-    const canvas = document.createElement('canvas');
-    canvas.tabIndex = 0;
-    canvas.setAttribute('role','img');
-    canvas.setAttribute('aria-label', (options.title || '历史走势') + '。使用左右方向键查看各时点。');
-    const detail = document.createElement('div');
     detail.className = 'readout';
-    plot.append(canvas, detail); host.append(plot);
+    canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'slider');
+    const title = options.title || host.closest('section')?.querySelector('h2')?.textContent || '历史走势';
+    canvas.setAttribute('aria-label', title + '，使用左右方向键逐点查看，Home 和 End 跳至首末。');
+    canvas.setAttribute('aria-valuemin', '1');
+    canvas.setAttribute('aria-valuemax', String(rows.length));
+    const dual = series.some(s => s.axis === 1);
+    if (options.compact) plot.append(chartKeys(series, dual));
+    plot.append(canvas, detail);
+    host.append(plot);
+
     const ctx = canvas.getContext('2d');
-    const number = n => Number.isFinite(n);
-    function limits(side) {
-      let low = Infinity, high = -Infinity;
-      for (const s of series.filter(s => (s.axis || 0) === side)) {
-        for (const r of rows) if (number(r[s.key])) {
-          low = Math.min(low, r[s.key]); high = Math.max(high, r[s.key]);
-        }
-        if (s.zero || s.bar) {low=Math.min(low,0);high=Math.max(high,0);}
+    const axes = [0, 1].map(side => axisFor(rows, series.filter(s => (s.axis || 0) === side)));
+    const fractions = rows.map((r, i) => options.position ? options.position(r) : rows.length === 1 ? .5 : i / (rows.length - 1));
+    const last = rows.length - 1;
+    let index = options.initialIndex >= 0 ? Math.min(last, options.initialIndex) : last;
+    const inspectedIndex = previous?.label === undefined ? -1 : rows.findIndex(r => r.label === previous.label);
+    let inspecting = inspectedIndex >= 0, left = 0, width = 0;
+    if (inspecting) index = inspectedIndex;
+    function readout() {
+      const row = rows[index], label = document.createElement('strong');
+      label.textContent = row.label;
+      const describe = s => s.name + ' ' + (numeric(row[s.key]) ? format(row[s.key], s.precision ?? 2) + (s.unit || '') : '—');
+      const parts = options.detail ? [].concat(options.detail(row)) : series.map(describe);
+      detail.replaceChildren(label);
+      for (const part of parts) {
+        const item = document.createElement('span');
+        item.textContent = part;
+        detail.append(item);
       }
-      if (!number(low) || !number(high)) return [0,1];
-      if (high === low) { const pad = Math.abs(low)*.02 || 1; low -= pad; high += pad; }
-      const rough=(high-low)/4, power=10**Math.floor(Math.log10(rough)), norm=rough/power;
-      const step=(norm<=1?1:norm<=2?2:norm<=2.5?2.5:norm<=5?5:10)*power;
-      return [Math.floor(low/step)*step,Math.ceil(high/step)*step,step];
+      canvas.setAttribute('aria-valuenow', String(index + 1));
+      canvas.setAttribute('aria-valuetext', [row.label, ...parts].join('，'));
     }
-    const bounds=[limits(0),limits(1)];
-    const hasRight=series.some(s=>s.axis===1);
-    let index=options.initialIndex>=0 ? options.initialIndex : rows.length-1, inspect=false, left=0, width=0;
-    const fraction = (row,i) => options.position ? options.position(row) : i/Math.max(rows.length-1,1);
-    const axisText = n => n.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(n)<1 ? 3 : 2});
-    const detailText = () => {
-      const row=rows[index]; const time=document.createElement('strong'); time.textContent=row.label;
-      detail.replaceChildren(time);
-      if (options.detail) {const span=document.createElement('span');span.textContent=options.detail(row);detail.append(span);return;}
-      for(const s of series) { const node=document.createElement('span'); node.textContent=s.name+' '+(number(row[s.key])?row[s.key].toLocaleString('zh-CN',{maximumFractionDigits:s.precision??2})+(s.unit||''):'—');detail.append(node); }
-    };
+    function timeTicks(w) {
+      if (options.ticks) return options.ticks(w);
+      const count = Math.min(rows.length, w < 560 ? 3 : 6);
+      const sameDay = String(rows[0].label).slice(0, 10) === String(rows[last].label).slice(0, 10);
+      return Array.from({length:count}, (_, n) => {
+        const i = Math.round(n * last / Math.max(1, count-1));
+        const label = String(rows[i].label);
+        const utc = label.match(/^\d{4}-(\d{2}-\d{2}) (\d{2}:\d{2}) UTC$/);
+        return [fractions[i], utc ? (sameDay ? utc[2] : utc[1] + ' ' + utc[2]) : label];
+      });
+    }
+
     function draw() {
-      const w=canvas.clientWidth,h=canvas.clientHeight; if(w<1 || h<1) return;
-      const scale=window.devicePixelRatio||1;
-      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);ctx.setTransform(scale,0,0,scale,0,0);
-      const top=15,base=h-28;
-      left=w<600 ? 51 : 68; width=w-left-(hasRight?(w<600?48:70):18);
-      const x=(r,i)=>left+fraction(r,i)*width;
-      const y=(v,side=0)=>base-(v-bounds[side][0])/(bounds[side][1]-bounds[side][0])*(base-top);
-      ctx.font='11px "Segoe UI","Microsoft YaHei",sans-serif';ctx.textBaseline='middle';
-      for(let a=0;a<(hasRight?2:1);a++){
-        const [lo,hi,step=0.25]=bounds[a];
-        for(let n=lo;n<=hi+step/20;n+=step){
-          const yy=y(n,a);ctx.fillStyle='#627974';ctx.textAlign=a?'left':'right';ctx.fillText(axisText(n),a?left+width+5:left-7,yy);
-          if(!a){ctx.beginPath();ctx.strokeStyle='#e4ece8';ctx.lineWidth=1;ctx.moveTo(left,yy);ctx.lineTo(left+width,yy);ctx.stroke();}
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (w < 1 || h < 1) return;
+      const ratio = window.devicePixelRatio || 1;
+      const pixelsW = Math.round(w * ratio), pixelsH = Math.round(h * ratio);
+      if (canvas.width !== pixelsW) canvas.width = pixelsW;
+      if (canvas.height !== pixelsH) canvas.height = pixelsH;
+      ctx.setTransform(pixelsW/w, 0, 0, pixelsH/h, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = (w < 520 ? '11' : '12') + 'px "Segoe UI","Microsoft YaHei",sans-serif';
+      ctx.textBaseline = 'middle';
+      const gutter = axis => axis ? Math.ceil(Math.max(...axis.ticks.map(t => ctx.measureText(t.label).width))) + 12 : 12;
+      left = gutter(axes[0]);
+      width = Math.max(1, w - left - (dual ? gutter(axes[1]) : 12));
+      const right = left + width, top = axes.some(a => a?.unit) ? 28 : 12, base = h - 26;
+      const x = i => left + fractions[i] * width;
+      const y = (v, side) => base - (v - axes[side].min) / (axes[side].max - axes[side].min) * (base - top);
+      axes.forEach((axis, side) => {
+        if (!axis) return;
+        const xx = side ? right + 6 : left - 7;
+        ctx.fillStyle = '#405d6b';
+        ctx.textAlign = side ? 'right' : 'left';
+        ctx.fillText(axis.unit, side ? w - 2 : 2, 10);
+        ctx.textAlign = side ? 'left' : 'right';
+        for (const {value, label} of axis.ticks) {
+          const yy = y(value, side);
+          if (side === 0 || !axes[0]) {
+            ctx.beginPath();
+            ctx.strokeStyle = value === 0 ? '#bdcbd0' : '#e0e7ea';
+            ctx.lineWidth = 1;
+            ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
+          }
+          ctx.fillText(label, xx, yy);
         }
+      });
+      for (const s of series) {
+        const side = s.axis || 0;
+        if (!axes[side]) continue;
+        if (s.bar) {
+          const barWidth = Math.max(.8, Math.min(13, width/rows.length * .7)), zero = y(0, side);
+          rows.forEach((r, i) => {
+            if (!numeric(r[s.key])) return;
+            const yy = y(r[s.key], side);
+            ctx.fillStyle = r[s.key] < 0 && s.negative ? s.negative : s.color;
+            ctx.fillRect(x(i)-barWidth/2, Math.min(yy, zero), barWidth, Math.max(1, Math.abs(zero-yy)));
+          });
+          continue;
+        }
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.dash ? 2 : 2.5;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.setLineDash(s.dash ? [6, 5] : []);
+        let start = -1, line;
+        for (let i = 0; i <= rows.length; i++) {
+          if (numeric(rows[i]?.[s.key])) {
+            if (start < 0) { start = i; line = new Path2D(); line.moveTo(x(i), y(rows[i][s.key], side)); }
+            else line.lineTo(x(i), y(rows[i][s.key], side));
+          } else if (start >= 0) {
+            if (i-start === 1) {
+              ctx.beginPath(); ctx.arc(x(start), y(rows[start][s.key], side), 2, 0, 2*Math.PI);
+              ctx.fillStyle = s.color; ctx.fill();
+            } else {
+              if (s.fill) {
+                const area = new Path2D(line);
+                area.lineTo(x(i-1), base); area.lineTo(x(start), base); area.closePath();
+                ctx.fillStyle = s.fill; ctx.fill(area);
+              }
+              ctx.stroke(line);
+            }
+            start = -1;
+          }
+        }
+        ctx.setLineDash([]);
       }
-      for(const s of series){
-        const side=s.axis||0;ctx.lineWidth=2.4;ctx.strokeStyle=s.color;
-        if(s.bar){const bw=Math.max(.8, Math.min(13,width/rows.length*.7));rows.forEach((r,i)=>{if(!number(r[s.key]))return;ctx.fillStyle=s.negative && r[s.key]<0?s.negative:s.color;const v=y(r[s.key],side),z=y(0,side);ctx.fillRect(x(r,i)-bw/2,Math.min(v,z),bw,Math.max(1,Math.abs(z-v)));});continue;}
-        const groups=[];let path=[];for(const [i,r] of rows.entries()){if(number(r[s.key]))path.push([x(r,i),y(r[s.key],side)]);else if(path.length){groups.push(path);path=[];}}if(path.length)groups.push(path);
-        for(const points of groups){ctx.beginPath();points.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));if(s.fill){ctx.save();ctx.lineTo(points.at(-1)[0],base);ctx.lineTo(points[0][0],base);ctx.closePath();ctx.fillStyle=s.fill;ctx.fill();ctx.restore();ctx.beginPath();points.forEach(([xx,yy],i)=>i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy));}ctx.setLineDash(s.dash?[8,5]:[]);ctx.stroke();ctx.setLineDash([]);}
-        if(number(rows[index][s.key])){ctx.beginPath();ctx.fillStyle=s.color;ctx.arc(x(rows[index],index),y(rows[index][s.key],side),3.7,0,Math.PI*2);ctx.fill();}
+      if (inspecting) {
+        ctx.beginPath(); ctx.strokeStyle = '#8198a3'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+        ctx.moveTo(x(index), top); ctx.lineTo(x(index), base); ctx.stroke(); ctx.setLineDash([]);
       }
-      const ticks=options.ticks?.(w) || Array.from({length:w<590?3:6},(_,j)=>j);
-      for(let j=0;j<ticks.length;j++){const t=ticks[j];const i=Math.round(j/(ticks.length-1)*(rows.length-1));const [pos,label]=Array.isArray(t)?t:[fraction(rows[i],i),rows[i].label];ctx.fillStyle='#536d69';ctx.textAlign=j===ticks.length-1?'right':j===0?'left':'center';ctx.fillText(label,left+pos*width,h-10);}
-      if(inspect){const xx=x(rows[index],index);ctx.beginPath();ctx.strokeStyle='#6b8580';ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.moveTo(xx,top);ctx.lineTo(xx,base);ctx.stroke();ctx.setLineDash([]);}
+      for (const s of series) {
+        const value = rows[index][s.key];
+        if (!numeric(value) || (s.bar && !inspecting)) continue;
+        ctx.beginPath(); ctx.arc(x(index), y(value, s.axis || 0), inspecting ? 4 : 3.3, 0, 2*Math.PI);
+        ctx.fillStyle = value < 0 && s.bar && s.negative ? s.negative : s.color;
+        ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      }
+      if (!axes.some(Boolean)) {
+        ctx.fillStyle = '#536977'; ctx.textAlign = 'center';
+        ctx.fillText('区间内暂无有效读数', (left+right)/2, (top+base)/2);
+      }
+      const ticks = timeTicks(w).map(([fraction, label]) => {
+        const size = ctx.measureText(label).width;
+        const xx = Math.max(1, Math.min(w-size-1, left+fraction*width-size/2));
+        return {label, xx, end:xx+size};
+      });
+      ctx.fillStyle = '#48616e'; ctx.textAlign = 'left';
+      let lastEnd = -Infinity;
+      ticks.forEach((tick, i) => {
+        if (tick.xx < lastEnd + 6 || (i > 0 && i < ticks.length-1 && tick.end + 6 > ticks.at(-1).xx)) return;
+        ctx.fillText(tick.label, tick.xx, h - 9);
+        lastEnd = tick.end;
+      });
     }
-    function select(i){index=Math.max(0,Math.min(rows.length-1,i));inspect=true;draw();detailText();}
-    function pointer(e){if(width<=0)return;const f=(e.clientX-canvas.getBoundingClientRect().left-left)/width;let best=0;rows.forEach((r,i)=>{if(Math.abs(f-fraction(r,i))<Math.abs(f-fraction(rows[best],best)))best=i;});select(best);}
-    canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerdown',pointer);
-    canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();select(e.key==='Home'?0:e.key==='End'?rows.length-1:index+(e.key==='ArrowLeft'?-1:1));}});
-    detailText(); const resize=new ResizeObserver(draw);resize.observe(canvas);draw();dispose.set(host,()=>resize.disconnect());
+
+    function select(next) {
+      next = Math.max(0, Math.min(last, next));
+      if (inspecting && index === next) return;
+      index = next; inspecting = true;
+      readout(); draw();
+    }
+    function pointer(event) {
+      if (!width || !event.isPrimary) return;
+      const fraction = (event.clientX - canvas.getBoundingClientRect().left - left) / width;
+      let best = 0;
+      for (let i = 1; i < fractions.length; i++)
+        if (Math.abs(fraction-fractions[i]) < Math.abs(fraction-fractions[best])) best = i;
+      select(best);
+    }
+    canvas.addEventListener('pointermove', pointer);
+    canvas.addEventListener('pointerdown', pointer);
+    canvas.addEventListener('keydown', event => {
+      const positions = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:last, PageDown:index-10, PageUp:index+10};
+      if (!Object.hasOwn(positions, event.key)) return;
+      event.preventDefault(); select(positions[event.key]);
+    });
+    const resize = new ResizeObserver(draw);
+    resize.observe(canvas);
+    readout(); draw();
+    if (previous?.focused) canvas.focus({preventScroll:true});
+    dispose.set(host, nextKey => {
+      resize.disconnect();
+      if (options.inspectionKey == null || nextKey !== options.inspectionKey) return;
+      return {label:inspecting ? rows[index].label : undefined, focused:document.activeElement === canvas};
+    });
   }
   return {mount};
 })();
