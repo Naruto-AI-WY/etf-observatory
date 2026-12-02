@@ -24,7 +24,7 @@
     <main class="shell">
       <section class="card turnover" id="etf-turnover" tabindex="-1">
         <div class="section-head">
-          <div><h2>宽基 ETF 成交走势</h2><p id="turnover-desc">比较两个交易日同一时刻的累计成交额。</p></div>
+          <div><h2>宽基 ETF 成交走势</h2><p id="turnover-desc">点选曲线时点，查看两日累计成交额和逐只差值。</p></div>
           <div class="feed-block">
             <p id="feed-state" aria-live="polite"></p>
             <details id="feed-coverage"><summary id="coverage-label">行情覆盖</summary><div id="coverage-detail"></div></details>
@@ -36,8 +36,18 @@
         </div>
         <div id="compare-body">
           <dl id="turnover-meta" class="turnover-summary"></dl>
-          <div id="turnover-attribution" class="attribution" role="region" aria-label="成交额差值明细" hidden></div>
           <div id="turnover-chart"></div>
+          <div class="point-tools" id="point-tools">
+            <label for="turnover-point">拆解时点</label><select id="turnover-point"></select>
+            <button type="button" id="point-latest" hidden>返回最新</button>
+            <button type="button" id="basket-return" hidden>返回合计</button>
+          </div>
+          <p class="point-notice" id="point-notice" role="status" hidden></p>
+          <section id="turnover-attribution" class="attribution" aria-labelledby="attribution-heading" hidden>
+            <div class="attribution-head"><h3 id="attribution-heading">逐只成交额差值</h3><button type="button" id="close-attribution">收起明细</button></div>
+            <p id="attribution-summary" class="note"></p>
+            <div id="attribution-content"></div>
+          </section>
           <details class="fund-scope"><summary id="scope-label">比较范围</summary><ul id="turnover-foot"></ul></details>
         </div>
         <div id="minute-body" hidden></div>

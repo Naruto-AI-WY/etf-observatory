@@ -106,27 +106,71 @@
   const fundReview=window.ETFFundReview.mount($('fund-review-body'),D,S);
   const selection=$('turnover-select');
   selection.innerHTML=opt('aggregate','热门宽基合计（'+turnover.comparison_count+'只）')+turnover.items.map(e=>opt(e.code,e.name+'（'+e.code+'）')).join('');
-  const intraFraction=t=>{const [h,m]=t.split(':').map(Number);const n=h*60+m;return Math.min(240,Math.max(0,Math.min(120,n-570))+Math.max(0,n-780))/240;};
-  function contributionTable(view){
-    const host=$('turnover-attribution');
+  const intraFraction=t=>{const [h,m]=t.split(':').map(Number);const n=h*60+m;return (n>=780?121+n-780:n-570)/241;};
+  const pointPicker=$('turnover-point'),panel=$('turnover-attribution');
+  let activeView,chartControl,pinnedTime=null,datePair='',basketReturn=null,pointOptions='';
+  function pointNotice(message){
+    $('point-notice').textContent=message;
+    $('point-notice').hidden=!message;
+  }
+  function toggleAttribution(open){
+    panel.hidden=!open;
+    $('delta-toggle').setAttribute('aria-expanded',String(open));
+  }
+  function contributionTable(view,point){
+    const host=$('attribution-content');
     const priorScroll=host.querySelector('.tablewrap');
     const keepFocus=!!priorScroll && document.activeElement===priorScroll;
+    const focusedCode=host.contains(document.activeElement)?document.activeElement.dataset.fund:null;
     const scrollLeft=priorScroll?.scrollLeft||0,scrollTop=priorScroll?.scrollTop||0;
-    const time=view.latest?.time||'—';
     const td=(value,color='')=>'<td class="'+color+'">'+value+'</td>';
-    let body='<h3>逐只成交额差值</h3><p class="note">'+esc(date(turnover.date))+' 对比 '+esc(date(view.priorDate)||'—')+' · '+esc(time)+' · 可比 '+view.details.length+'/'+view.expected.length+' 只</p>';
-    if(view.details.length){
+    const delta=point.complete?'合计差值 '+signed(point.deltaYi)+' 亿元':'数据不齐，合计差值 —';
+    $('attribution-summary').innerHTML='<strong class="attribution-summary-value">'+esc(point.time||'暂无时点')+' · '+delta+'</strong> · '+esc(date(turnover.date))+' 对比 '+esc(date(view.priorDate)||'—')+' · 可比 '+point.details.length+'/'+view.expected.length+' 只';
+    let body='';
+    if(point.details.length){
       body+='<div class="tablewrap" role="region" aria-label="逐只成交额贡献，单位为亿元" tabindex="0"><table><thead><tr><th>基金 / 代码</th><th>差值（亿元）</th><th>当日累计</th><th>上日同刻</th></tr></thead><tbody>';
-      for(const f of view.details)body+='<tr>'+td(esc(f.name)+'<small>'+esc(f.code)+'</small>')+td(signed(f.delta,3),cls(f.delta))+td(fmt(f.today,3))+td(fmt(f.prior,3))+'</tr>';
-      body+='</tbody></table></div><p class="note">按差值绝对值排序，金额单位为亿元。合计使用逐只金额的原始精度。</p>';
+      for(const f of point.details){
+        const name=selection.value==='aggregate'?'<button type="button" class="inspect-fund" data-fund="'+esc(f.code)+'" aria-label="查看'+esc(f.name)+' '+esc(f.code)+'走势">'+esc(f.name)+'</button>':esc(f.name);
+        body+='<tr>'+td(name+'<small>'+esc(f.code)+'</small>')+td(signed(f.delta,3),cls(f.delta))+td(fmt(f.today,3))+td(fmt(f.prior,3))+'</tr>';
+      }
+      body+='</tbody></table></div><p class="note">'+(point.complete?'按差值绝对值排序，合计使用逐只金额的原始精度。':'表中仅列出同一分钟数据齐全的基金。')+'</p>';
     }
-    if(view.missing.length)body+='<p class="missing-funds">未纳入：'+view.missing.map(f=>esc(f.name)+'（'+esc(f.code)+'，'+esc(f.reason)+'）').join('、')+'</p>';
+    if(point.missing.length)body+='<p class="missing-funds">未纳入：'+point.missing.map(f=>esc(f.name)+'（'+esc(f.code)+'，'+esc(f.reason)+'）').join('、')+'</p>';
     host.innerHTML=body;
     const nextScroll=host.querySelector('.tablewrap');
     if(nextScroll){
       nextScroll.scrollLeft=scrollLeft;nextScroll.scrollTop=scrollTop;
       if(keepFocus)nextScroll.focus({preventScroll:true});
     }
+    if(focusedCode)host.querySelector('[data-fund="'+CSS.escape(focusedCode)+'"]')?.focus({preventScroll:true});
+  }
+  function updatePointControls(){
+    const base=activeView.latest?.time;
+    const groups=[['上午',activeView.rows.filter(r=>r.label<'12:00')],['下午',activeView.rows.filter(r=>r.label>='12:00')]];
+    const choices=opt('',base?'跟随最新 · '+base:'跟随最新')+groups.filter(([,rows])=>rows.length).map(([name,rows])=>
+      '<optgroup label="'+name+'">'+rows.map(r=>opt(r.label,r.label+(r.today==null?'（仅上日）':r.prev==null?'（仅当日）':''))).join('')+'</optgroup>').join('');
+    if(choices!==pointOptions){pointPicker.innerHTML=choices;pointOptions=choices;}
+    pointPicker.disabled=!activeView.rows.length;
+    $('basket-return').hidden=selection.value==='aggregate';
+  }
+  function renderPoint(){
+    pointPicker.value=pinnedTime||'';
+    $('point-latest').hidden=pinnedTime===null;
+    contributionTable(activeView,activeView.at(pinnedTime||activeView.latest?.time||null));
+  }
+  function inspectPoint(time,fromChart=false){
+    pinnedTime=time||null;
+    pointNotice('');
+    if(!fromChart){
+      if(pinnedTime)chartControl?.selectLabel(pinnedTime);
+      else chartControl?.followLatest();
+    }
+    toggleAttribution(true);
+    renderPoint();
+  }
+  function closeAttribution(){
+    toggleAttribution(false);
+    pinnedTime=null;chartControl?.followLatest();pointNotice('');renderPoint();
   }
   function updateCoverage(){
     const minuteTimes=[],minuteMissing=[];
@@ -160,6 +204,17 @@
     selection.options[0].textContent='热门宽基合计（'+basketView.details.length+'只可比）';
     const view=selection.value==='aggregate'?basketView:window.ETFTurnoverAnalysis.analyze(turnover,selection.value,expectedCodes);
     const {latest,rows,priorDate:prevDate}=view;
+    activeView=view;
+    const nextPair=turnover.date+'/'+(prevDate||'');
+    if(datePair && datePair!==nextPair && pinnedTime){
+      pinnedTime=null;pointNotice('交易日已切换，当前跟随最新时点。');
+    }
+    if(basketReturn && basketReturn.day!==turnover.date)basketReturn=null;
+    datePair=nextPair;
+    if(pinnedTime && !rows.some(r=>r.label===pinnedTime)){
+      pointNotice(pinnedTime+' 暂无曲线记录，当前跟随最新时点。');
+      pinnedTime=null;
+    }
     comparisonAsOf=latest?'累计成交截至 '+date(turnover.date)+' '+latest.time+'（北京时间）':'当前观察对象暂无成交时点';
     const period=(day,time)=>time?[date(day),time].join(' '):'暂无对照时点';
     function stat(label,value,caption,line,color=''){
@@ -171,22 +226,27 @@
     $('turnover-meta').innerHTML=stat('当日累计',fmt(latest?.todayYi),period(turnover.date,latest?.time),'current')
       +stat('上日累计',fmt(latest?.previousYi),period(prevDate,latest?.previousYi!=null?latest.time:null),'previous')
       +stat(deltaButton,signed(latest?.deltaYi),latest?.deltaPct==null?'暂无可比变动率':'较上日 '+signed(latest.deltaPct,1)+'%','',cls(latest?.deltaYi));
-    $('delta-toggle').onclick=e=>{
-      const panel=$('turnover-attribution');
-      panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));
+    $('delta-toggle').onclick=()=>{
+      if(!panel.hidden){closeAttribution();return;}
+      inspectPoint(null);
+      $('point-tools').scrollIntoView({block:'nearest'});
     };
     if(restoreFocus)$('delta-toggle').focus({preventScroll:true});
-    contributionTable(view);
-    chart('turnover-chart',rows,[series('today','当日累计',currentLine,' 亿元',{zero:true,fill:'#e6f3f0'}),series('prev','上日累计',previousLine,' 亿元',{zero:true,dash:true})],{
+    chartControl=chart('turnover-chart',rows,[series('today','当日累计',currentLine,' 亿元',{zero:true,fill:'#e6f3f0'}),series('prev','上日累计',previousLine,' 亿元',{zero:true,dash:true})],{
       title:'两日分时累计成交额对比',inspectionKey:[selection.value,turnover.date,prevDate].join('/'),
+      commitOnly:true,previewOnHover:true,onInspect:row=>inspectPoint(row.label,true),
       initialIndex:rows.findIndex(r=>r.label===latest?.time),position:r=>intraFraction(r.label),
-      ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','13:00','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t]),
+      ticks:w=>(w<600?['09:30','10:30','11:30','14:00','15:00']:['09:30','10:00','10:30','11:00','11:30','13:30','14:00','14:30','15:00']).map(t=>[intraFraction(t),t==='11:30'?'11:30/13:00':t]),
       detail:r=>{
         const diff=view.details.length&&r.today!=null&&r.prev!=null?r.today-r.prev:null;
         const pct=diff!=null&&r.prev>0?'（'+signed(100*diff/r.prev,1)+'%）':'';
         return ['当日 '+fmt(r.today)+' 亿','上日 '+fmt(r.prev)+' 亿','差额 '+signed(diff)+' 亿'+pct];
       }
     });
+    if(pinnedTime)chartControl?.selectLabel(pinnedTime);
+    else chartControl?.followLatest();
+    updatePointControls();
+    renderPoint();
     const members=view.details;
     $('scope-label').textContent='比较范围 · '+members.length+' 只 ETF';
     $('turnover-foot').innerHTML=members.map(f=>'<li>'+esc(f.name)+'<span>'+esc(f.code)+'</span></li>').join('');
@@ -194,12 +254,44 @@
     setTurnoverDate();
   }
   function setTurnoverDate(){const minute=!$('minute-body').hidden;$('turnover-date').textContent=minute?(minuteAsOf||'分钟行情见各标的时间戳'):comparisonAsOf;}
-  selection.onchange=compare;
+  function chooseFund(code,fromTable=false){
+    const currentTime=pinnedTime||activeView.latest?.time||null;
+    if(!basketReturn||fromTable)basketReturn={day:turnover.date,pair:datePair,time:pinnedTime,code};
+    selection.value=code;
+    if(fromTable)pinnedTime=currentTime;
+    pointNotice('');
+    compare();
+    if(fromTable){
+      $('turnover-chart').querySelector('canvas')?.focus({preventScroll:true});
+      $('turnover-chart').scrollIntoView({block:'center'});
+    }
+  }
+  function returnToBasket(fromButton=false){
+    const back=basketReturn;
+    const targetPair=turnover.date+'/'+(turnover.previous_date||'');
+    pinnedTime=back?.day===turnover.date && back.pair===targetPair?back.time:null;
+    datePair=targetPair;
+    selection.value='aggregate';basketReturn=null;pointNotice('');
+    compare();
+    if(fromButton){
+      const fund=!panel.hidden && back && $('attribution-content').querySelector('[data-fund="'+CSS.escape(back.code)+'"]');
+      (fund||pointPicker).focus();
+    }
+  }
+  selection.onchange=()=>{if(selection.value==='aggregate')returnToBasket();else chooseFund(selection.value);};
+  pointPicker.onchange=()=>inspectPoint(pointPicker.value);
+  $('point-latest').onclick=()=>{inspectPoint(null);pointPicker.focus({preventScroll:true});};
+  $('basket-return').onclick=()=>returnToBasket(true);
+  $('close-attribution').onclick=()=>{closeAttribution();$('delta-toggle').focus();};
+  $('attribution-content').onclick=e=>{
+    const button=e.target.closest('[data-fund]');
+    if(button)chooseFund(button.dataset.fund,true);
+  };
   let minuteMounted=false;
   function mode(minute){
     $('compare-body').hidden=minute;$('minute-body').hidden=!minute;$('turnover-picker').hidden=minute;
     $('compare-tab').setAttribute('aria-pressed',String(!minute));$('minute-tab').setAttribute('aria-pressed',String(minute));
-    $('turnover-desc').textContent=minute?'对照每分钟成交额与上证指数，查看放量发生的时点。':'比较两个交易日同一时刻的累计成交额。';
+    $('turnover-desc').textContent=minute?'对照每分钟成交额与上证指数，查看放量发生的时点。':'点选曲线时点，查看两日累计成交额和逐只差值。';
     if(minute&&!minuteMounted){window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);minuteMounted=true;}
     setTurnoverDate();
   }

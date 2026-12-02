@@ -1,9 +1,14 @@
 // Use a fixed set of funds on both days. A missing minute is never a zero.
 window.ETFTurnoverAnalysis = (() => {
+  function tradingMinute(time) {
+    return /^\d{2}:[0-5]\d$/.test(time) &&
+      ((time >= '09:30' && time <= '11:30') || (time >= '13:00' && time <= '15:00'));
+  }
+
   function pointsByTime(points) {
     const map = new Map();
     for (const point of points || []) {
-      if (/^\d\d:\d\d$/.test(point.time) && Number.isFinite(point.amount_yi) && point.amount_yi >= 0)
+      if (tradingMinute(point.time) && Number.isFinite(point.amount_yi) && point.amount_yi >= 0)
         map.set(point.time, point.amount_yi);
     }
     return map;
@@ -20,7 +25,7 @@ window.ETFTurnoverAnalysis = (() => {
 
   function analyze(turnover, selected, expectedCodes) {
     const all = selected === 'aggregate';
-    const expected = all ? (turnover.expected_codes || expectedCodes) : [selected];
+    const expected = all ? (turnover.expected_codes || expectedCodes || turnover.default_codes) : [selected];
     const items = new Map(turnover.items.map(item => [item.code, item]));
     const reportedMissing = new Map((turnover.missing_comparisons || []).map(fund => [fund.code, fund.reason]));
     const priorDate = (all ? null : items.get(selected)?.previous_date) || turnover.previous_date;
@@ -38,26 +43,43 @@ window.ETFTurnoverAnalysis = (() => {
       else if (!fund.today.has(latestTime)) reason = '当日缺少该分钟成交';
       else if (!fund.prior.size) reason = '缺少上日成交';
       else if (!priorDate) reason = '缺少对照交易日';
+      else if (priorDate >= turnover.date) reason = '对照日期须早于当日';
       else if (fund.priorDate && fund.priorDate !== priorDate) reason = '对照交易日不同';
       else if (!fund.prior.has(latestTime)) reason = '上日缺少同一分钟成交';
       if (reason) missing.push({code:fund.code, name:fund.name, reason});
       else included.push(fund);
     }
-    const details = included.map(fund => {
-      const today = fund.today.get(latestTime), prior = fund.prior.get(latestTime);
-      return {code:fund.code, name:fund.name, today, prior, delta:today-prior};
-    }).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta) || a.code.localeCompare(b.code));
     // If there is no pair, keep the available standalone day curves. The delta stays empty.
     const today = sumSeries(included.length ? included : funds.filter(f => f.today.size), 'today');
-    const prior = sumSeries(included.length ? included : funds.filter(f => f.prior.size && (!f.priorDate || f.priorDate === priorDate)), 'prior');
+    const prior = sumSeries(included.length ? included : funds.filter(f => f.prior.size && priorDate && priorDate < turnover.date && (!f.priorDate || f.priorDate === priorDate)), 'prior');
     const rows = [...new Set([...today.keys(), ...prior.keys()])].sort().map(label =>
       ({label, today:today.get(label), prev:prior.get(label)}));
-    const todayYi = today.get(latestTime) ?? null;
-    const previousYi = included.length ? prior.get(latestTime) : null;
-    const deltaYi = included.length ? details.reduce((sum, fund) => sum+fund.delta, 0) : null;
-    const latest = latestTime ? {time:latestTime, todayYi, previousYi, deltaYi,
-      deltaPct:previousYi>0 ? 100*deltaYi/previousYi : null} : null;
-    return {expected, priorDate, latest, rows, details, missing};
+    function at(time) {
+      const details = [], gaps = [];
+      for (const fund of included) {
+        const current = fund.today.get(time), previous = fund.prior.get(time);
+        if (current === undefined || previous === undefined) {
+          const side = current === undefined ? (previous === undefined ? '两日' : '当日') : '上日';
+          gaps.push({code:fund.code, name:fund.name, reason:side+'缺少该分钟成交'});
+        } else {
+          details.push({code:fund.code, name:fund.name, today:current, prior:previous, delta:current-previous});
+        }
+      }
+      details.sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta) || a.code.localeCompare(b.code));
+      // Each side must agree with its chart line, even when only one has a point.
+      // A partial set of fund pairs cannot explain the full basket's delta.
+      const todayYi = today.get(time) ?? null, previousYi = prior.get(time) ?? null;
+      const complete = included.length > 0 && details.length === included.length;
+      const deltaYi = complete ? details.reduce((sum, fund) => sum+fund.delta, 0) : null;
+      const excluded = time === latestTime || !latestTime ? missing :
+        missing.map(fund => ({...fund, reason:latestTime+' 确定篮子时：'+fund.reason}));
+      return {time, todayYi, previousYi, deltaYi, deltaPct:complete && previousYi>0 ? 100*deltaYi/previousYi : null,
+        complete, basketSize:included.length, details, missing:[...excluded,...gaps]};
+    }
+    const head = latestTime ? at(latestTime) : null;
+    const latest = head ? {time:head.time, todayYi:head.todayYi, previousYi:head.complete ? head.previousYi : null,
+      deltaYi:head.deltaYi, deltaPct:head.deltaPct} : null;
+    return {expected, priorDate, latest, rows, details:head?.details || [], missing, at};
   }
   return {analyze};
 })();

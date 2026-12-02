@@ -80,23 +80,31 @@ const TrackerCharts = (() => {
     const axes = [0, 1].map(side => axisFor(rows, series.filter(s => (s.axis || 0) === side)));
     const fractions = rows.map((r, i) => options.position ? options.position(r) : rows.length === 1 ? .5 : i / (rows.length - 1));
     const last = rows.length - 1;
-    let index = options.initialIndex >= 0 ? Math.min(last, options.initialIndex) : last;
+    const initialIndex = options.initialIndex >= 0 ? Math.min(last, options.initialIndex) : last;
+    let index = initialIndex, previewIndex = null;
     const inspectedIndex = previous?.label === undefined ? -1 : rows.findIndex(r => r.label === previous.label);
     let inspecting = inspectedIndex >= 0, left = 0, width = 0;
     if (inspecting) index = inspectedIndex;
     function readout() {
-      const row = rows[index], label = document.createElement('strong');
+      const row = rows[previewIndex ?? index], label = document.createElement('strong');
       label.textContent = row.label;
       const describe = s => s.name + ' ' + (numeric(row[s.key]) ? format(row[s.key], s.precision ?? 2) + (s.unit || '') : '—');
       const parts = options.detail ? [].concat(options.detail(row)) : series.map(describe);
       detail.replaceChildren(label);
+      if (previewIndex !== null) {
+        const hint = document.createElement('small');
+        hint.textContent = '预览';
+        detail.append(hint);
+      }
       for (const part of parts) {
         const item = document.createElement('span');
         item.textContent = part;
         detail.append(item);
       }
-      canvas.setAttribute('aria-valuenow', String(index + 1));
-      canvas.setAttribute('aria-valuetext', [row.label, ...parts].join('，'));
+      if (previewIndex === null) {
+        canvas.setAttribute('aria-valuenow', String(index + 1));
+        canvas.setAttribute('aria-valuetext', [row.label, ...parts].join('，'));
+      }
     }
     function timeTicks(w) {
       if (options.ticks) return options.ticks(w);
@@ -185,14 +193,15 @@ const TrackerCharts = (() => {
         }
         ctx.setLineDash([]);
       }
-      if (inspecting) {
+      const shown = previewIndex ?? index, showGuide = inspecting || previewIndex !== null;
+      if (showGuide) {
         ctx.beginPath(); ctx.strokeStyle = '#8198a3'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
-        ctx.moveTo(x(index), top); ctx.lineTo(x(index), base); ctx.stroke(); ctx.setLineDash([]);
+        ctx.moveTo(x(shown), top); ctx.lineTo(x(shown), base); ctx.stroke(); ctx.setLineDash([]);
       }
       for (const s of series) {
-        const value = rows[index][s.key];
-        if (!numeric(value) || (s.bar && !inspecting)) continue;
-        ctx.beginPath(); ctx.arc(x(index), y(value, s.axis || 0), inspecting ? 4 : 3.3, 0, 2*Math.PI);
+        const value = rows[shown][s.key];
+        if (!numeric(value) || (s.bar && !showGuide)) continue;
+        ctx.beginPath(); ctx.arc(x(shown), y(value, s.axis || 0), showGuide ? 4 : 3.3, 0, 2*Math.PI);
         ctx.fillStyle = value < 0 && s.bar && s.negative ? s.negative : s.color;
         ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
       }
@@ -214,26 +223,64 @@ const TrackerCharts = (() => {
       });
     }
 
-    function select(next) {
-      next = Math.max(0, Math.min(last, next));
-      if (inspecting && index === next) return;
-      index = next; inspecting = true;
+    function setPoint(next, pinned) {
+      if (index === next && inspecting === pinned && previewIndex === null) return false;
+      index = next; inspecting = pinned; previewIndex = null;
       readout(); draw();
+      return true;
     }
-    function pointer(event) {
-      if (!width || !event.isPrimary) return;
+    function inspect(next) {
+      next = Math.max(0, Math.min(last, next));
+      if (setPoint(next, true)) options.onInspect?.(rows[next], next);
+    }
+    function pointer(event, preview = false) {
+      if (!width) return;
       const fraction = (event.clientX - canvas.getBoundingClientRect().left - left) / width;
       let best = 0;
       for (let i = 1; i < fractions.length; i++)
         if (Math.abs(fraction-fractions[i]) < Math.abs(fraction-fractions[best])) best = i;
-      select(best);
+      if (!preview) { inspect(best); return; }
+      if (best !== previewIndex) {
+        previewIndex = best;
+        readout(); draw();
+      }
     }
-    canvas.addEventListener('pointermove', pointer);
-    canvas.addEventListener('pointerdown', pointer);
+    // Wait for a tap or an intentional horizontal gesture before pinning a touch point.
+    let touch;
+    canvas.addEventListener('pointerdown', event => {
+      if (!event.isPrimary) return;
+      if (event.pointerType === 'touch') touch = {x:event.clientX, y:event.clientY, direction:null};
+      else if (event.button === 0) pointer(event);
+    });
+    canvas.addEventListener('pointermove', event => {
+      if (!event.isPrimary) return;
+      if (event.pointerType !== 'touch') {
+        if (!options.commitOnly) pointer(event);
+        else if (options.previewOnHover && event.pointerType === 'mouse' && !inspecting) pointer(event, true);
+        return;
+      }
+      if (!touch) return;
+      const dx = Math.abs(event.clientX-touch.x), dy = Math.abs(event.clientY-touch.y);
+      if (!touch.direction && Math.max(dx, dy) >= 8) touch.direction = dx > dy ? 'horizontal' : 'vertical';
+      if (touch.direction === 'horizontal' && !options.commitOnly) pointer(event);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      if (previewIndex === null) return;
+      previewIndex = null;
+      readout(); draw();
+    });
+    canvas.addEventListener('pointerup', event => {
+      if (event.isPrimary && event.pointerType === 'touch' && touch) {
+        const tap = !touch.direction && Math.max(Math.abs(event.clientX-touch.x), Math.abs(event.clientY-touch.y)) < 8;
+        if (tap || (touch.direction === 'horizontal' && !options.commitOnly)) pointer(event);
+        touch = null;
+      }
+    });
+    canvas.addEventListener('pointercancel', event => { if (event.isPrimary) touch = null; });
     canvas.addEventListener('keydown', event => {
       const positions = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:last, PageDown:index-10, PageUp:index+10};
       if (!Object.hasOwn(positions, event.key)) return;
-      event.preventDefault(); select(positions[event.key]);
+      event.preventDefault(); inspect(positions[event.key]);
     });
     const resize = new ResizeObserver(draw);
     resize.observe(canvas);
@@ -244,6 +291,17 @@ const TrackerCharts = (() => {
       if (options.inspectionKey == null || nextKey !== options.inspectionKey) return;
       return {label:inspecting ? rows[index].label : undefined, focused:document.activeElement === canvas};
     });
+    return {
+      selectLabel(label) {
+        const next = rows.findIndex(row => row.label === label);
+        if (next < 0 || !host.contains(canvas)) return false;
+        setPoint(next, true);
+        return true;
+      },
+      followLatest() {
+        if (host.contains(canvas)) setPoint(initialIndex, false);
+      }
+    };
   }
   return {mount};
 })();

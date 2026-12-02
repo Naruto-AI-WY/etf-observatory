@@ -117,7 +117,7 @@
     for (const row of rows ?? []) {
       if (typeof row !== 'string') continue;
       const [time,,,amount] = row.trim().split(/\s+/);
-      if (!/^\d{4}$/.test(time) || !((time >= '0930' && time <= '1130') || (time >= '1300' && time <= '1500'))) continue;
+      if (!/^\d{2}[0-5]\d$/.test(time) || !((time >= '0930' && time <= '1130') || (time >= '1300' && time <= '1500'))) continue;
       const value = numeric(amount);
       if (value != null && value >= 0) times.set(time.slice(0,2)+':'+time.slice(2),value/yi);
     }
@@ -140,11 +140,6 @@
       }};
     }
     return view;
-  }
-
-  function chartPoints(points, retainedTimes) {
-    return points.filter((point,i) => i === points.length-1 || retainedTimes?.has(point.time) ||
-      (+point.time.slice(3)%5 === 0 && !['09:30','13:00'].includes(point.time)));
   }
 
   function sumSeries(items,key) {
@@ -183,14 +178,7 @@
       if (reason) missing.push({code,name:item?.name ?? code,reason});
       else comparable.push(item);
     }
-    const today = sumSeries(comparable,'today'), prior = sumSeries(comparable,'previous');
-    const commonTimes = new Set([today.at(-1)?.time, prior.at(-1)?.time]);
-    const aggregate = {today:chartPoints(today,commonTimes),previous:chartPoints(prior,commonTimes)};
-    for (const item of items) {
-      const retained = new Set([...commonTimes,item.today.at(-1)?.time,item.previous.at(-1)?.time]);
-      item.today = chartPoints(item.today,retained);
-      item.previous = chartPoints(item.previous,retained);
-    }
+    const aggregate = {today:sumSeries(comparable,'today'), previous:sumSeries(comparable,'previous')};
     return {date:tradeDate, previous_date:previous, time:aggregate.today.at(-1)?.time ?? '—', source,
       expected_codes:[...expected], missing_comparisons:missing, default_codes:comparable.map(i=>i.code),
       comparison_count:comparable.length, items, aggregate,
