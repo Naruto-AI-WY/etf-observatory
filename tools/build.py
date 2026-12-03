@@ -25,9 +25,12 @@ def build():
     snapshot["methods"] = read_json(SRC / "methods.json")
     payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     html = (SRC / "index.html").read_text(encoding="utf-8")
-    html = html.replace("/* STYLES */", combined(["style.css", "minutes.css"]))
+    html = html.replace("/* STYLES */", combined(["style.css", "minutes.css", "reference-margin.css", "reference-home.css"]))
     html = html.replace("/* CODE */", combined(["strategy.js", "minutes.js", "charts.js", "extras.js", "public-feed.js",
-                                               "turnover-analysis.js", "fund-review.js", "app.js"]))
+                                               "turnover-analysis.js", "fund-review.js", "reference-home-data.js",
+                                               "reference-home.js", "reference-margin.js", "reference-gold.js",
+                                               "reference-bias.js", "reference-futures.js", "reference-share-detail.js",
+                                               "reference-group.js", "reference-details.js", "daily-shares.js", "app.js"]))
     html = html.replace("/* DATA */", payload.replace("<", "\\u003c"))
     tmp = out.with_suffix(".html.tmp")
     tmp.write_text(html, encoding="utf-8")

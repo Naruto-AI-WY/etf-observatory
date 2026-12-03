@@ -1,0 +1,34 @@
+.ref-margin-plots {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-block:14px}
+.ref-margin-plots>div {min-width:0}
+#margin-daily h3,#margin-annual h4 {margin:18px 0 8px;color:#183e53}
+#margin-annual .tablewrap {max-height:26rem}
+.ref-margin-drill {font:inherit;color:#086863;background:#f3f8f7;border:1px solid #bed5d1;border-radius:5px;padding:4px 10px;min-height:30px;cursor:pointer}
+.ref-margin-drill[aria-expanded=true] {background:#dceee9;color:#154f49;box-shadow:inset 0 -2px #1c7970}
+.ref-margin-drill:focus-visible,#ref-gold-candles svg:focus-visible {outline:2px solid #176f8a;outline-offset:2px}
+.ref-gold-quote {font-weight:650;color:#664d23;font-variant-numeric:tabular-nums;margin:8px 0}
+#ref-gold-candles {min-width:0;width:100%}
+#ref-gold-candles svg {display:block;width:100%;min-height:140px;max-height:260px;overflow:visible}
+#ref-gold-candles text {font:11px system-ui,sans-serif;fill:#546871}
+#ref-gold-kbar {font-variant-numeric:tabular-nums}
+#gold-trends [hidden],#margin-annual [hidden] {display:none}
+.ref-chart-options {display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;border:0;margin:0;padding:0}
+.ref-chart-options legend {font-size:.78rem;color:#506873}
+.ref-chart-options label {display:inline-flex;align-items:center;gap:5px;min-height:32px;cursor:pointer}
+.ref-chart-options input {accent-color:#176f67}
+#ref-show-bonds {margin:8px 0}
+#ref-futures-brief details {padding:7px 0;border-top:1px solid #dae5e9}
+#ref-futures-brief summary {cursor:pointer;font-weight:600}
+#ref-futures-brief p {margin-top:6px}
+.ref-margin-drill[aria-pressed=true] {background:#dceee9;color:#154f49}
+.ref-bias-extremes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));column-gap:14px}
+.ref-watch-tag {display:inline-block;margin-left:4px;padding:1px 4px;border-radius:3px;background:#e7efe9;color:#466255;font-size:.7rem}
+.ref-watch-delta b,.ref-watch-delta small {display:block}
+.ref-watch-delta small {color:#526b77;font-size:.72rem}
+.ref-watch-bars {display:inline-flex;align-items:flex-end;gap:1px;height:28px;vertical-align:middle}
+.ref-watch-bars i {display:block;width:3px;background:#74a4a3}
+.ref-watch-bars i:last-child {background:#176c65}
+.ref-watch-history summary {cursor:pointer}
+.ref-watch-history dl {display:grid;grid-template-columns:1fr auto;gap:3px 12px;max-height:12rem;overflow:auto;font-size:.74rem;margin:6px 0}
+.ref-watch-history dt,.ref-watch-history dd {margin:0}
+#ref-ledger-indexes {margin-top:12px}
+@media(max-width:840px){.ref-margin-plots{grid-template-columns:minmax(0,1fr);gap:2px}}

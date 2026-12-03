@@ -1,0 +1,195 @@
+(() => {
+  'use strict';
+
+  const mounted = new WeakMap();
+  const finite = Number.isFinite;
+  const digits = (value, places = 2) => finite(value) ? value.toLocaleString('zh-CN', {
+    minimumFractionDigits: places, maximumFractionDigits: places
+  }) : '—';
+  function quantity(value, unit, places = 2, signed = false) {
+    return finite(value) ? (signed && value > 0 ? '+' : '') + digits(value, places) + unit : '—';
+  }
+  const money = (value, places = 2, signed = false) => quantity(value, ' 亿', places, signed);
+  const percent = (value, places = 2, signed = false) => quantity(value, '%', places, signed);
+  const date = value => /^\d{8}$/.test(value) ? value.slice(0,4) + '-' + value.slice(4,6) + '-' + value.slice(6) : value || '—';
+  const time = value => String(value || '').slice(0,5) || '—';
+  const directionLabels = ['明显偏卖', '偏卖', '买卖接近', '偏买', '明显偏买'];
+  const signClass = value => !finite(value) || value === 0 ? '' : value > 0 ? 'up' : 'down';
+  const icons = [
+    '<path d="M4 28v-6h4v6m4 0V17h4v11m4 0V13h4v15M3 17l9-7 6 2 9-9m-6 0h6v6"/>',
+    '<path d="M4 28V12h4v16m4 0V18h4v10m4 0v-6h4v6M3 6l9 7 6-2 9 9m-6 0h6v-6"/>',
+    '<ellipse cx="16" cy="7" rx="11" ry="4"/><path d="M5 7v7c0 5 22 5 22 0V7M5 14v7c0 5 22 5 22 0v-7M5 21v5c0 5 22 5 22 0v-5"/>'
+  ];
+  function statCard(label, key, glyph, link) {
+    const tag = link ? 'a' : 'article';
+    return '<' + tag + (link ? ' href="#market-volume"' : '') + ' class="rh-metric rh-metric-' + key + '">' +
+      '<div><span data-rh="' + key + '-label">' + label + '</span><i aria-hidden="true">' + glyph + '</i></div>' +
+      '<strong data-rh="metric-' + key + '">—</strong><small data-rh="' + key + '-note"></small>' +
+      (key === 'ratio' || key === 'volume' ? '<span class="rh-meter-track" aria-hidden="true"><i data-rh="' + key + '-bar"></i></span>' : '') + '</' + tag + '>';
+  }
+  function markup() {
+    const estimates = [['估算买入','buy'], ['估算卖出','sell'], ['估算净方向','net']].map(([label,key],i) =>
+      '<div class="rh-estimate rh-' + key + '"><svg viewBox="0 0 32 32" aria-hidden="true">' + icons[i] + '</svg><div><span>' + label + '</span><strong data-rh="' + key + '">—</strong></div></div>').join('');
+    return '<div class="rh-hero"><div class="rh-wrap"><div class="rh-asof"><div><b>资金观察台</b><span data-rh="collection"></span></div><div><span>数据日期</span><strong data-rh="day">—</strong><span data-rh="market-time"></span></div></div>' +
+      '<div class="rh-columns"><div class="rh-left"><div class="rh-intro"><h2>宽基 ETF，<em>国家队动向实时追踪</em></h2><p>观察核心 ETF 的成交、份额变化和规模加权涨跌，寻找资金活动迹象。</p>' +
+      '<p class="rh-source"><i aria-hidden="true"></i><span data-rh="source"></span></p></div>' +
+      '<div class="rh-timing"><b data-rh="share-date"></b><span>参考站交易日采集 18:00、21:30、22:30、23:15</span><span>次日补采 00:30、06:30、08:30、13:30</span></div>' +
+      '<div class="rh-estimates">' + estimates + '</div>' +
+      '<div class="rh-insights"><section class="rh-structure"><h3>买卖方向估算结构</h3><div class="rh-structure-body"><div class="rh-total"><span>估算买卖合计</span><b data-rh="total">—</b></div>' +
+      '<div class="rh-donut" data-rh="donut" role="img" aria-label="尚无估算"><div><small>买卖结构</small><b data-rh="ring-total">—</b></div></div>' +
+      '<div class="rh-legend"><div><i></i><span>估算买入<b data-rh="legend-buy">—</b></span><strong data-rh="buy-share">—</strong></div>' +
+      '<div><i></i><span>估算卖出<b data-rh="legend-sell">—</b></span><strong data-rh="sell-share">—</strong></div></div></div></section>' +
+      '<section class="rh-notes"><h3>数据说明</h3><ul><li>成交方向仅为估算，无法确认具体买卖账户。</li><li>份额以交易所披露为准。</li></ul></section></div></div>' +
+      '<section class="rh-signal" aria-label="资金方向估算"><div class="rh-signal-top"><b data-rh="judgment-label">今日判断 · 国家队是否上班（估算）</b><span data-rh="count"></span></div>' +
+      '<h3 data-rh="title">正在读取资金估算</h3><p class="rh-copy" data-rh="copy"></p>' +
+      '<div class="rh-direction"><span>估算净买入 / 卖出</span><strong data-rh="signal-net">—</strong><small data-rh="signal-pct"></small></div>' +
+      '<div class="rh-scale" data-rh="scale" role="img"><div class="rh-scale-track">' + '<i></i>'.repeat(5) + '<b data-rh="pointer" hidden></b></div><div class="rh-scale-labels">' + directionLabels.map(t => '<span>' + t + '</span>').join('') + '</div></div>' +
+      '<p class="rh-caption">净额占成交额在 ±3% 内为买卖接近，超过 3% 且不足 12% 为偏买或偏卖，达到 12% 为明显偏向。</p>' +
+      '<div class="rh-split-label"><span>估算买入 <b data-rh="signal-buy">—</b></span><span>估算卖出 <b data-rh="signal-sell">—</b></span></div>' +
+      '<div class="rh-split" data-rh="split" role="img"><span data-rh="meter-buy"></span><span data-rh="meter-sell"></span></div><div class="rh-footnote"><span data-rh="basis"></span><span data-rh="coverage"></span></div>' +
+      '<details class="rh-reference" data-rh="reference" hidden><summary>核对原站公开批次</summary><p data-rh="reference-stamp"></p><p data-rh="reference-values"></p></details></section></div>' +
+      '<section class="rh-replay" aria-label="盘中买卖估算时点回放"><div class="rh-replay-head"><h3>时点回放</h3><span data-rh="hint"></span><b data-rh="replay-stat"></b></div>' +
+      '<div class="rh-replay-body"><div class="rh-track"><div class="rh-spark" data-rh="spark" aria-hidden="true"></div><input type="range" data-rh="range" min="0" max="0" step="1" value="0" aria-label="选择买卖估算的盘中时点" disabled>' +
+      '<div class="rh-axis"><span data-rh="start">—</span><span data-rh="end">—</span></div></div><strong class="rh-selected-time" data-rh="selected">—</strong>' +
+      '<div class="rh-index"><small>上证指数涨跌</small><b data-rh="index-pct">—</b><span data-rh="index-price">—</span></div><button type="button" data-rh="latest" disabled>已跟随最新</button></div></section></div></div>' +
+      '<div class="rh-wrap rh-metrics" aria-label="重点指标">' + statCard('成交额 / 20 日基线','ratio','↗') +
+      statCard('重点池成交额','amount','◫') + statCard('规模加权涨跌','weighted','⌁') + statCard('主动买卖估算','active','⇄') + statCard('市场量能（预测）','volume','量',true) + '</div>';
+  }
+  function setup(host) {
+    host.innerHTML = markup();
+    const el = Object.fromEntries([...host.querySelectorAll('[data-rh]')].map(n => [n.dataset.rh,n]));
+    const state = {el, model:null, points:[], pinned:null};
+    function select(index) {
+      if (!state.points.length) return;
+      const i = Math.max(0,Math.min(state.points.length - 1,index));
+      state.pinned = i === state.points.length - 1 ? null : state.points[i].time;
+      drawSelection(state);
+    }
+    el.range.oninput = () => select(Number(el.range.value));
+    el.latest.onclick = () => {
+      state.pinned = null;
+      drawSelection(state);
+      if (!el.range.disabled) el.range.focus({preventScroll:true});
+    };
+    function seek(e) {
+      if (state.points.length < 2) return;
+      const box = el.spark.getBoundingClientRect();
+      if (box.width) select(Math.round((e.clientX - box.left) / box.width * (state.points.length - 1)));
+    }
+    el.spark.onpointerdown = e => {
+      if (e.button !== 0 || state.points.length < 2) return;
+      el.spark.setPointerCapture(e.pointerId); seek(e);
+    };
+    el.spark.onpointermove = e => { if (el.spark.hasPointerCapture(e.pointerId)) seek(e); };
+    mounted.set(host,state);
+    return state;
+  }
+  function plot(state) {
+    const {points,el} = state;
+    const w = 1000, h = 58;
+    const bound = Math.max(1,...points.filter(p=>finite(p.netPct)).map(p=>Math.abs(p.netPct)));
+    let curve = '', previousValid = false;
+    for (let i = 0; i < points.length; i++) {
+      const value = points[i].netPct;
+      if (!finite(value)) {previousValid = false;continue;}
+      const x = points.length === 1 ? w : i / (points.length - 1) * w;
+      curve += (previousValid ? 'L' : 'M') + x.toFixed(2) + ' ' + (h/2 - value/bound*(h/2-3)).toFixed(2);
+      previousValid = true;
+    }
+    el.spark.innerHTML = '<svg viewBox="0 0 1000 58" preserveAspectRatio="none" focusable="false"><path class="rh-zero" d="M0 29H1000"/><path class="rh-line" d="' + curve + '"/></svg><i></i>';
+    el.start.textContent = time(points[0]?.time);
+    el.end.textContent = points.length ? time(points.at(-1).time) + ' 最新' : '—';
+    el.range.max = String(Math.max(0,points.length - 1));
+    el.range.disabled = points.length < 2;
+  }
+  function drawSelection(state) {
+    const {model,points,el,pinned} = state;
+    const last = points.length - 1, i = pinned === null ? last : points.findIndex(p => p.time === pinned);
+    const p = points[i] || {}, historical = pinned !== null;
+    const observed = time(p.time || pinned);
+    const buyPct = finite(p.buy) && finite(p.sell) && p.buy + p.sell > 0 ? 100 * p.buy / (p.buy + p.sell) : null;
+    const sellPct = finite(buyPct) ? 100 - buyPct : null;
+    const side = finite(p.netPct) ? p.netPct <= -12 ? 0 : p.netPct < -3 ? 1 : p.netPct <= 3 ? 2 : p.netPct < 12 ? 3 : 4 : -1;
+    const text = (key,value) => {el[key].textContent = value;};
+    for (const key of ['buy','sell','net']) {
+      text(key,money(p[key],2,key === 'net')); text('signal-' + key,money(p[key],2,key === 'net'));
+    }
+    for (const key of ['buy','sell']) text('legend-' + key,money(p[key]));
+    text('total',money(p.amount)); text('ring-total',money(p.amount));
+    text('buy-share',percent(buyPct));text('sell-share',percent(sellPct));
+    el.net.dataset.sign = el['signal-net'].dataset.sign = signClass(p.net);
+    el.donut.style.setProperty('--buy', (buyPct || 0) + '%');
+    el.donut.dataset.empty = el.split.dataset.empty = String(!finite(buyPct));
+    const structure = finite(buyPct) ? '买入 ' + percent(buyPct) + '，卖出 ' + percent(sellPct) : '暂无可核算的买卖比例';
+    el.donut.setAttribute('aria-label',structure);el.split.setAttribute('aria-label',structure);
+    text('judgment-label',historical ? '回放判断 · ' + observed + '（估算）' : '今日判断 · 国家队是否上班（估算）');
+    text('title',p.title || (side >= 0 ? directionLabels[side] : '暂无可核对的买卖方向'));
+    text('copy',finite(p.amount) ? (historical ? observed + ' 核心宽基 ETF ' : '当日核心宽基 ETF ') +
+      '成交 ' + money(p.amount) + '，' + (finite(p.net) ? (p.net < 0 ? '净卖出 ' : '净买入 ') + money(Math.abs(p.net)) : '净额待更新') +
+      (finite(p.indexPct) ? '，上证指数 ' + percent(p.indexPct,2,true) : '') + '。' : historical ? '本次更新缺少所选时点的数据。' : '等待核心池成交与买卖估算。');
+    text('signal-pct',finite(p.netPct) ? '占成交额 ' + percent(p.netPct,2,true) : '占比待更新');
+    el.pointer.hidden = side < 0;
+    if (side >= 0) el.pointer.style.left = Math.min(99,Math.max(1,50 + p.netPct*100/30)) + '%';
+    el.scale.setAttribute('aria-label',side < 0 ? '方向待更新' : directionLabels[side] + '，净额占成交额 ' + percent(p.netPct));
+    [...el.scale.querySelectorAll('.rh-scale-labels span')].forEach((label,j) => label.classList.toggle('rh-current',j === side));
+    el['meter-buy'].style.width = (buyPct || 0) + '%';
+    el['meter-sell'].style.width = (sellPct || 0) + '%';
+    text('meter-buy',buyPct >= 12 ? percent(buyPct) : '');
+    text('meter-sell',sellPct >= 12 ? percent(sellPct) : '');
+    text('basis',p.method ? observed + ' · ' + p.method : '暂无估算依据');
+    const coverage = historical ? (p.coverage ?? model.replayCoverage) : model.coverage;
+    text('coverage',finite(coverage) && finite(model.poolCount) ? (historical ? '回放分时 ' : '核心报价 ') + coverage + '/' + model.poolCount + ' 只' : '');
+    text('replay-stat',finite(p.net) ? observed + ' 净方向 ' + money(p.net,2,true) + ' · ' + percent(p.netPct,2,true) : '');
+    el['replay-stat'].dataset.sign = signClass(p.net);
+    text('selected',observed);text('index-pct',percent(p.indexPct,2,true));el['index-pct'].dataset.sign = signClass(p.indexPct);
+    text('index-price',finite(p.indexPrice) ? digits(p.indexPrice) + ' · ' + time(p.indexTime || p.time) : '暂无对应点位');
+    el.range.value = String(Math.max(0,i));
+    el.range.setAttribute('aria-valuetext',observed + (historical ? ' 回放' : ' 最新估算'));
+    const marker = el.spark.querySelector('i');
+    marker.hidden = i < 0;marker.style.left = (last > 0 ? i * 100/last : 100) + '%';
+    el.latest.disabled = !historical;text('latest',historical ? '返回最新' : '已跟随最新');
+  }
+  function render(host,D,options={}) {
+    if (typeof host === 'string') host = document.querySelector(host);
+    if (!host) return;
+    const state = mounted.get(host) || setup(host);
+    const model = window.ReferenceHomeData.read(D,options), {el} = state;
+    if (model.date !== state.model?.date) state.pinned = null;
+    state.model = model; state.points = model.points || [];
+    el.day.textContent = date(model.date);
+    el['market-time'].textContent = '行情时间 ' + (model.time || '—');
+    el.collection.textContent = model.collectedAt ? '最近采集 ' + model.collectedAt : '';
+    el.source.textContent = model.sourceLabel || '行情来源待更新';
+    el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate);
+    el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
+    const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount
+      ? '分时覆盖 ' + model.replayCoverage + '/' + model.poolCount + ' 只。' : '';
+    el.hint.textContent = replayScope + (state.points.length > 1 ? '拖动查看盘中变化。历史分钟按涨跌估算买卖，最新时点取盘口估算。' : '等待盘中分钟数据，已收到的最新估算显示在上方。');
+    plot(state);drawSelection(state);
+    const latest = state.points.at(-1) || {}, summary = model.summary || {}, vol = model.volume || {};
+    el['metric-ratio'].textContent = quantity(summary.ratio,'×');
+    el['ratio-note'].textContent = finite(summary.progress) ? percent(summary.progress*100,0) + ' 历史成交进度已完成' : '同时点历史进度待更新';
+    el['ratio-bar'].style.width = (finite(summary.ratio) ? Math.min(100,Math.max(0,summary.ratio*40)) : 0) + '%';
+    el['metric-amount'].textContent = money(latest.amount,1); el['amount-note'].textContent = '20 日均额 ' + money(summary.avg20,1);
+    el['metric-weighted'].textContent = percent(summary.weightedChange,2,true);
+    el['metric-weighted'].dataset.sign = signClass(summary.weightedChange);el['weighted-note'].textContent = '按当前 ETF 规模加权';
+    el['metric-active'].textContent = money(latest.net,1,true);el['metric-active'].dataset.sign = signClass(latest.net);
+    el['active-note'].textContent = '买 ' + money(latest.buy,1) + ' · 卖 ' + money(latest.sell,1) + ' · ' + (model.poolCount ?? '—') + ' 只重点 ETF';
+    const volDate = date(vol.date), volTime = time(vol.time);
+    el['volume-label'].textContent = (vol.status === 'closed' ? '市场量能（收盘）' : '市场量能（预测）') + ' ›';
+    el['metric-volume'].textContent = money(vol.predicted,0);el['metric-volume'].dataset.sign = signClass(vol.change);
+    const stamp = [volDate !== '—' && volDate,volTime !== '—' && volTime].filter(Boolean).join(' ');
+    const change = finite(vol.changePct) ? percent(vol.changePct,1,true) + (finite(vol.change) ? '，' + (vol.change < 0 ? '缩量 ' : '增量 ') + money(Math.abs(vol.change),0) : '') : '';
+    el['volume-note'].textContent = [change,stamp].filter(Boolean).join(' · ') || '等待市场量能数据';
+    el['volume-bar'].style.width = (finite(vol.progress) ? Math.min(100,Math.max(0,vol.progress*100)) : 0) + '%';
+    const batch = model.referenceBatch;
+    el.reference.hidden = !batch;
+    if (batch) {
+      el['reference-stamp'].textContent = (batch.sourceLabel || '原站公开估算') + ' · ' + date(batch.date) + ' ' + (batch.time || '—');
+      el['reference-values'].textContent = '重点池成交 ' + money(batch.amount) + ' · 买入 ' + money(batch.buy) +
+        ' · 卖出 ' + money(batch.sell) + ' · 净方向 ' + money(batch.net,2,true) +
+        (finite(batch.net) && batch.amount>0 ? '（占成交额 ' + percent(100*batch.net/batch.amount,2,true) + '）' : '');
+    }
+  }
+  window.ReferenceHome = {render};
+})();

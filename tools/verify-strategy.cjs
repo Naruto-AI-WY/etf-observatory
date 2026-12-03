@@ -34,6 +34,8 @@ function compare(name, inputs, reference, unit, tolerance, cases) {
 
 const dashboard = read('dashboard'), flow = read('live-flow'), turnover = read('live-turnover');
 const summary = engine.snapshotSummary(dashboard, flow);
+const dashboardStamp=dashboard.etfs.map(f=>f.ts).filter(ts=>typeof ts==='string'&&ts.startsWith(dashboard.trade_date)).sort().at(-1);
+const disclosedSummary=engine.snapshotSummary(dashboard,{date:dashboard.trade_date,time:dashboardStamp,items:dashboard.etfs});
 const funds = dashboard.etfs.filter(fund => fund.group === 'core').map(fund => read('funds/' + fund.code));
 const historyByCode = new Map(funds.map(fund => [fund.rep_code, fund.points]));
 for (const [local, key, title] of [
@@ -50,7 +52,7 @@ for (const [local, key, title, unit] of [
   ['progress', 'progress', '收盘时段进度', '比例']
 ]) {
   compare(title, 'dashboard.etfs[].hist、实时行情、规模与交易时点', 'dashboard.summary.' + key,
-    unit, 1e-9, [[dashboard.trade_date, summary[local], dashboard.summary[key]]]);
+    unit, 1e-9, [[dashboard.trade_date, disclosedSummary[local], dashboard.summary[key]]]);
 }
 const latestFlow = read('flow-overview').metrics.find(metric => metric.key === 'latest');
 if (!latestFlow || !/^\d{8}$/.test(latestFlow.as_of_date)) throw new Error('缺少最近一期正式份额日期');
@@ -79,8 +81,9 @@ for (const side of ['today', 'previous']) {
     'live-turnover.aggregate.' + side, '亿元', 0.00001, samples);
 }
 const comparison = engine.turnoverAt(turnover.aggregate.today, turnover.aggregate.previous);
-compare('累计成交收盘差额', 'aggregate 两组已验证的累计曲线', '两日15:00末点差额', '亿元', 1e-8,
-  [[turnover.date, comparison.deltaYi, turnover.aggregate.today.at(-1).amount_yi - turnover.aggregate.previous.at(-1).amount_yi]]);
+const previousPoint=turnover.aggregate.previous.find(p=>p.time===comparison.time);
+compare('累计成交同刻差额', 'aggregate 两组已验证的累计曲线', '两日同一时点成交额之差', '亿元', 1e-8,
+  [[turnover.date+' '+comparison.time, comparison.deltaYi, previousPoint?turnover.aggregate.today.at(-1).amount_yi-previousPoint.amount_yi:null]]);
 
 const pnlByRound = {};
 for (const roundKey of ['this', '924']) {

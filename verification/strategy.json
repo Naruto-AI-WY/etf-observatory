@@ -2,27 +2,27 @@
   "passed": true,
   "sections": 29,
   "passedSections": 29,
-  "observations": 3695,
+  "observations": 3660,
   "dates": {
-    "live": "20261202",
-    "confirmedShares": "20261201",
+    "live": "20261203",
+    "confirmedShares": "20261202",
     "comparison": [
-      "20261201",
-      "20261202"
+      "20261202",
+      "20261203"
     ]
   },
   "summary": {
-    "date": "20261202",
+    "date": "20261203",
     "coreCount": 34,
-    "amountYi": 860.6776999999997,
-    "avg20Yi": 971.1547423770421,
-    "progress": 1,
-    "multiple": 0.886241566295981,
-    "weightedPct": 0.4499253118905167,
-    "buyYi": 439.0577073816885,
-    "sellYi": 421.61999261831176,
-    "netYi": 17.437714763376732,
-    "netPct": 2.026044681229308,
+    "amountYi": 125.11080000000004,
+    "avg20Yi": 946.5289752529532,
+    "progress": 0.12916666666666668,
+    "multiple": 1.023317581668995,
+    "weightedPct": -0.1503314630597298,
+    "buyYi": 62.03928485544328,
+    "sellYi": 63.07151514455674,
+    "netYi": -1.032230289113464,
+    "netPct": -0.8250529043963141,
     "direction": "买卖接近",
     "activity": "暂未看到明显介入迹象",
     "flowCoverage": 34,
@@ -30,14 +30,14 @@
     "shortestHistory": 20
   },
   "closeComparison": {
-    "time": "15:00",
-    "previousTime": "15:00",
-    "todayYi": 534.220578,
-    "previousYi": 569.148769,
-    "deltaYi": -34.92819099999997,
-    "deltaPct": -6.136917604402298
+    "time": "10:05",
+    "previousTime": "10:05",
+    "todayYi": 84.467656,
+    "previousYi": 103.526738,
+    "deltaYi": -19.05908199999999,
+    "deltaPct": -18.40981602260084
   },
-  "confirmedSubscriptionYi": 12.022261999999888,
+  "confirmedSubscriptionYi": -41.87754400000008,
   "pnlByRound": {
     "924": {
       "from": "20240101",
@@ -57,18 +57,18 @@
     },
     "this": {
       "from": "20260701",
-      "through": "20261201",
-      "dates": 104,
+      "through": "20261202",
+      "dates": 105,
       "latest": {
-        "date": "20261201",
+        "date": "20261202",
         "fundCount": 34,
-        "totalSharesYi": 6540.516100000001,
-        "heldYi": 3948.4270000000006,
-        "costYi": 9931.785849756023,
-        "marketYi": 9767.519513,
-        "floatingYi": -164.26633675602568,
-        "realizedYi": -106.34242124397436,
-        "returnPct": -1.653945617041883
+        "totalSharesYi": 6509.4641,
+        "heldYi": 3917.449999999999,
+        "costYi": 9888.620255222968,
+        "marketYi": 9762.455449000003,
+        "floatingYi": -126.1648062229692,
+        "realizedYi": -107.70142177703116,
+        "returnPct": -1.2758585421088602
       }
     }
   },
@@ -81,19 +81,19 @@
       "tolerance": 0.00005,
       "count": 1,
       "pass": true,
-      "maxAbsDifference": 0.00000738168847647,
+      "maxAbsDifference": 0.0000151445567198,
       "worst": {
-        "key": "20261202",
-        "calculated": 439.0577073816885,
-        "expected": 439.0577,
-        "delta": 0.000007381688476471027,
+        "key": "20261203",
+        "calculated": 62.03928485544328,
+        "expected": 62.0393,
+        "delta": -0.000015144556719803859,
         "pass": true
       },
       "last": {
-        "key": "20261202",
-        "calculated": 439.0577073816885,
-        "expected": 439.0577,
-        "delta": 0.000007381688476471027,
+        "key": "20261203",
+        "calculated": 62.03928485544328,
+        "expected": 62.0393,
+        "delta": -0.000015144556719803859,
         "pass": true
       },
       "failures": []
@@ -106,19 +106,19 @@
       "tolerance": 0.00005,
       "count": 1,
       "pass": true,
-      "maxAbsDifference": 0.0000073816882491,
+      "maxAbsDifference": 0.0000151445567411,
       "worst": {
-        "key": "20261202",
-        "calculated": 421.61999261831176,
-        "expected": 421.62,
-        "delta": -0.000007381688249097351,
+        "key": "20261203",
+        "calculated": 63.07151514455674,
+        "expected": 63.0715,
+        "delta": 0.000015144556741120141,
         "pass": true
       },
       "last": {
-        "key": "20261202",
-        "calculated": 421.61999261831176,
-        "expected": 421.62,
-        "delta": -0.000007381688249097351,
+        "key": "20261203",
+        "calculated": 63.07151514455674,
+        "expected": 63.0715,
+        "delta": 0.000015144556741120141,
         "pass": true
       },
       "failures": []
@@ -131,19 +131,19 @@
       "tolerance": 0.00005,
       "count": 1,
       "pass": true,
-      "maxAbsDifference": 0.0000147633767327,
+      "maxAbsDifference": 0.000030289113464,
       "worst": {
-        "key": "20261202",
-        "calculated": 17.437714763376732,
-        "expected": 17.4377,
-        "delta": 0.000014763376732673805,
+        "key": "20261203",
+        "calculated": -1.032230289113464,
+        "expected": -1.0322,
+        "delta": -0.000030289113464032624,
         "pass": true
       },
       "last": {
-        "key": "20261202",
-        "calculated": 17.437714763376732,
-        "expected": 17.4377,
-        "delta": 0.000014763376732673805,
+        "key": "20261203",
+        "calculated": -1.032230289113464,
+        "expected": -1.0322,
+        "delta": -0.000030289113464032624,
         "pass": true
       },
       "failures": []
@@ -156,19 +156,19 @@
       "tolerance": 0.00005,
       "count": 1,
       "pass": true,
-      "maxAbsDifference": 2.27373675443e-13,
+      "maxAbsDifference": 4.26325641456e-14,
       "worst": {
-        "key": "20261202",
-        "calculated": 860.6776999999997,
-        "expected": 860.6777,
-        "delta": -2.2737367544323206e-13,
+        "key": "20261203",
+        "calculated": 125.11080000000004,
+        "expected": 125.1108,
+        "delta": 4.263256414560601e-14,
         "pass": true
       },
       "last": {
-        "key": "20261202",
-        "calculated": 860.6776999999997,
-        "expected": 860.6777,
-        "delta": -2.2737367544323206e-13,
+        "key": "20261203",
+        "calculated": 125.11080000000004,
+        "expected": 125.1108,
+        "delta": 4.263256414560601e-14,
         "pass": true
       },
       "failures": []
@@ -275,25 +275,25 @@
     },
     {
       "name": "按逐只份额差与收盘价重算净申赎",
-      "inputs": "funds 中 20261201 与上一交易日的份额及当日收盘价",
-      "reference": "flow-detail-20261201.items 的申购估算减赎回估算",
+      "inputs": "funds 中 20261202 与上一交易日的份额及当日收盘价",
+      "reference": "flow-detail-20261202.items 的申购估算减赎回估算",
       "unit": "亿元",
       "tolerance": 1e-8,
       "count": 34,
       "pass": true,
-      "maxAbsDifference": 2.16715534407e-13,
+      "maxAbsDifference": 1.91846538655e-13,
       "worst": {
-        "key": "510300",
-        "calculated": 18.266328000000218,
-        "expected": 18.266328,
-        "delta": 2.1671553440683056e-13,
+        "key": "159915",
+        "calculated": 16.774999999999807,
+        "expected": 16.775,
+        "delta": -1.9184653865522705e-13,
         "pass": true
       },
       "last": {
         "key": "588080",
-        "calculated": 31.31981999999999,
-        "expected": 31.319820000000004,
-        "delta": -1.4210854715202004e-14,
+        "calculated": -4.210079999999915,
+        "expected": -4.21008,
+        "delta": 8.43769498715119e-14,
         "pass": true
       },
       "failures": []
@@ -306,19 +306,19 @@
       "tolerance": 1e-8,
       "count": 1,
       "pass": true,
-      "maxAbsDifference": 1.20792265079e-13,
+      "maxAbsDifference": 7.81597009336e-14,
       "worst": {
-        "key": "20261201",
-        "calculated": 12.022261999999888,
-        "expected": 12.022262000000008,
-        "delta": -1.2079226507921703e-13,
+        "key": "20261202",
+        "calculated": -41.87754400000008,
+        "expected": -41.877544,
+        "delta": -7.815970093361102e-14,
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": 12.022261999999888,
-        "expected": 12.022262000000008,
-        "delta": -1.2079226507921703e-13,
+        "key": "20261202",
+        "calculated": -41.87754400000008,
+        "expected": -41.877544,
+        "delta": -7.815970093361102e-14,
         "pass": true
       },
       "failures": []
@@ -327,6 +327,31 @@
       "name": "两日五分钟合计曲线 · 当日",
       "inputs": "live-turnover.items 中同刻各只基金各自成交额",
       "reference": "live-turnover.aggregate.today",
+      "unit": "亿元",
+      "tolerance": 0.00001,
+      "count": 7,
+      "pass": true,
+      "maxAbsDifference": 7.1054273576e-15,
+      "worst": {
+        "key": "09:40",
+        "calculated": 36.778510000000004,
+        "expected": 36.77851,
+        "delta": 7.105427357601002e-15,
+        "pass": true
+      },
+      "last": {
+        "key": "10:05",
+        "calculated": 84.467656,
+        "expected": 84.467656,
+        "delta": 0,
+        "pass": true
+      },
+      "failures": []
+    },
+    {
+      "name": "两日五分钟合计曲线 · 前日",
+      "inputs": "live-turnover.items 中同刻各只基金各自成交额",
+      "reference": "live-turnover.aggregate.previous",
       "unit": "亿元",
       "tolerance": 0.00001,
       "count": 48,
@@ -349,50 +374,25 @@
       "failures": []
     },
     {
-      "name": "两日五分钟合计曲线 · 前日",
-      "inputs": "live-turnover.items 中同刻各只基金各自成交额",
-      "reference": "live-turnover.aggregate.previous",
-      "unit": "亿元",
-      "tolerance": 0.00001,
-      "count": 48,
-      "pass": true,
-      "maxAbsDifference": 1.13686837722e-13,
-      "worst": {
-        "key": "13:55",
-        "calculated": 363.4984240000001,
-        "expected": 363.498424,
-        "delta": 1.1368683772161603e-13,
-        "pass": true
-      },
-      "last": {
-        "key": "15:00",
-        "calculated": 569.148769,
-        "expected": 569.148769,
-        "delta": 0,
-        "pass": true
-      },
-      "failures": []
-    },
-    {
-      "name": "累计成交收盘差额",
+      "name": "累计成交同刻差额",
       "inputs": "aggregate 两组已验证的累计曲线",
-      "reference": "两日15:00末点差额",
+      "reference": "两日同一时点成交额之差",
       "unit": "亿元",
       "tolerance": 1e-8,
       "count": 1,
       "pass": true,
       "maxAbsDifference": 0,
       "worst": {
-        "key": "20261202",
-        "calculated": -34.92819099999997,
-        "expected": -34.92819099999997,
+        "key": "20261203 10:05",
+        "calculated": -19.05908199999999,
+        "expected": -19.05908199999999,
         "delta": 0,
         "pass": true
       },
       "last": {
-        "key": "20261202",
-        "calculated": -34.92819099999997,
-        "expected": -34.92819099999997,
+        "key": "20261203 10:05",
+        "calculated": -19.05908199999999,
+        "expected": -19.05908199999999,
         "delta": 0,
         "pass": true
       },
@@ -404,7 +404,7 @@
       "reference": "pnl-this.points[].cost_yi",
       "unit": "亿元",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 0.0000630642334727,
       "worst": {
@@ -415,10 +415,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": 9931.785849756023,
-        "expected": 9931.7858,
-        "delta": 0.00004975602314516436,
+        "key": "20261202",
+        "calculated": 9888.620255222968,
+        "expected": 9888.6202,
+        "delta": 0.00005522296851268038,
         "pass": true
       },
       "failures": []
@@ -429,7 +429,7 @@
       "reference": "pnl-this.points[].market_value_yi",
       "unit": "亿元",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 0.0000619999991613,
       "worst": {
@@ -440,10 +440,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": 9767.519513,
-        "expected": 9767.5195,
-        "delta": 0.000012999998943996616,
+        "key": "20261202",
+        "calculated": 9762.455449000003,
+        "expected": 9762.4554,
+        "delta": 0.00004900000203633681,
         "pass": true
       },
       "failures": []
@@ -454,7 +454,7 @@
       "reference": "pnl-this.points[].realized_pnl_yi",
       "unit": "亿元",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 0.000050339786867,
       "worst": {
@@ -465,10 +465,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": -106.34242124397436,
-        "expected": -106.3424,
-        "delta": -0.00002124397435920855,
+        "key": "20261202",
+        "calculated": -107.70142177703116,
+        "expected": -107.7014,
+        "delta": -0.00002177703115080476,
         "pass": true
       },
       "failures": []
@@ -479,7 +479,7 @@
       "reference": "pnl-this.points[].floating_pnl_yi",
       "unit": "亿元",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 0.0000497803702686,
       "worst": {
@@ -490,10 +490,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": -164.26633675602568,
-        "expected": -164.2663,
-        "delta": -0.00003675602567909664,
+        "key": "20261202",
+        "calculated": -126.1648062229692,
+        "expected": -126.1648,
+        "delta": -0.0000062229692048276775,
         "pass": true
       },
       "failures": []
@@ -504,7 +504,7 @@
       "reference": "pnl-this.points[].shares_yi",
       "unit": "亿份",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 1.36424205266e-12,
       "worst": {
@@ -515,10 +515,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": 3948.4270000000006,
-        "expected": 3948.427,
-        "delta": 4.547473508864641e-13,
+        "key": "20261202",
+        "calculated": 3917.449999999999,
+        "expected": 3917.45,
+        "delta": -9.094947017729282e-13,
         "pass": true
       },
       "failures": []
@@ -529,7 +529,7 @@
       "reference": "pnl-this.points[].return_pct",
       "unit": "百分点",
       "tolerance": 0.001,
-      "count": 104,
+      "count": 105,
       "pass": true,
       "maxAbsDifference": 0.000499951138585,
       "worst": {
@@ -540,10 +540,10 @@
         "pass": true
       },
       "last": {
-        "key": "20261201",
-        "calculated": -1.653945617041883,
-        "expected": -1.654,
-        "delta": 0.00005438295811699412,
+        "key": "20261202",
+        "calculated": -1.2758585421088602,
+        "expected": -1.276,
+        "delta": 0.00014145789113984009,
         "pass": true
       },
       "failures": []

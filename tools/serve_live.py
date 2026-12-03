@@ -12,6 +12,7 @@ import json
 import re
 
 from refresh_snapshots import DATA, HISTORY, MONITOR, QUOTE, ROOT, SYMBOL, api, read_resource
+from reference_snapshot import collect as collect_reference
 
 CHINA = timezone(timedelta(hours=8))
 QUOTE_KEYS = ("live-turnover", "live-flow", "dashboard")
@@ -187,7 +188,9 @@ class QuoteCache:
                 date = updated["live-flow"]["date"]
                 flow_stamp = updated["live-flow"]["time"]
                 turn = updated["live-turnover"]
-                if not isinstance(date, str) or not re.fullmatch(r"\d{8}", date) or turn["date"] != date or updated["dashboard"]["trade_date"] != date:
+                disclosed = updated["dashboard"]["trade_date"]
+                if (not isinstance(date, str) or not re.fullmatch(r"\d{8}", date) or turn["date"] != date
+                        or not re.fullmatch(r"\d{8}", disclosed) or disclosed > date):
                     raise ValueError("各行情源交易日尚未对齐")
                 if not isinstance(flow_stamp, str) or not re.fullmatch(date + r"\d{6}", flow_stamp):
                     raise ValueError("报价时间无效")
@@ -254,6 +257,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = self.server.quotes.snapshot(path == "/live/quotes")
                 content = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
                 self.send_body(content, "application/json; charset=utf-8")
+            elif path == "/live/reference-home":
+                with self.server.reference_lock:
+                    if monotonic() >= self.server.reference_expiry:
+                        self.server.reference_batch = collect_reference()
+                        self.server.reference_expiry = monotonic() + (20 if market_hours(now()) else 300)
+                    content = json.dumps(self.server.reference_batch, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                self.send_body(content, "application/json; charset=utf-8")
             elif path in ("/", "/index.html"):
                 self.send_body((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
             elif path == "/favicon.ico":
@@ -263,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(404)
         except (ConnectionResetError, BrokenPipeError):
             pass
-        except OSError as exc:
+        except (OSError, RuntimeError, ValueError, KeyError) as exc:
             self.send_error(503, "File unavailable")
             self.log_error("%s", exc)
 
@@ -290,7 +300,9 @@ def main():
     cache = QuoteCache()
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.quotes = cache
-        print(f"http://127.0.0.1:{server.server_port}/#etf-turnover  （Ctrl+C 停止）", flush=True)
+        server.reference_lock = Lock()
+        server.reference_expiry = 0
+        print(f"http://127.0.0.1:{server.server_port}/  （Ctrl+C 停止）", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

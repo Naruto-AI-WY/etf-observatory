@@ -18,6 +18,7 @@ import sys
 import time
 
 from fund_review import join, observed, published, with_disclosures
+from share_detail_history import update as update_share_history
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -103,9 +104,11 @@ def collect():
     with ThreadPoolExecutor(max_workers=4) as executor:
         records = dict(executor.map(read_resource, base_resources()))
         turn = records["live-turnover"]
-        current = records["dashboard"]["trade_date"]
-        if not DATE.fullmatch(current) or any(records[key]["date"] != current for key in ("live-flow", "live-turnover", "market-volume")):
-            raise ValueError("实时成交、量能与核心行情的交易日期不一致")
+        current = records["live-flow"]["date"]
+        disclosed = records["dashboard"]["trade_date"]
+        if (not DATE.fullmatch(current) or not DATE.fullmatch(disclosed) or disclosed > current
+                or turn["date"] != current):
+            raise ValueError("实时成交与主动买卖的交易日期不一致，或披露快照日期超前")
         if len(turn["items"]) == 0 or not turn["aggregate"].get("today") or not turn["aggregate"].get("previous"):
             raise ValueError("两日累计成交曲线不完整")
         tickers = sorted(set(MONITOR) | {"sh000001"} | {r["tcode"] for r in turn["items"]})
@@ -166,6 +169,10 @@ def collect():
             return {}
     with ThreadPoolExecutor(max_workers=3) as executor:
         records["fund-review"] = with_disclosures(join(archive, *executor.map(backfill, missing)), records)
+    records["share-detail-history"] = update_share_history(
+        records["dashboard"]["history"]["pool"], DATA / "share-detail-history.json",
+        [records[f"flow-detail-{last}"]],
+    )
     return records
 
 
@@ -224,7 +231,7 @@ def main():
             print("正在读取公开行情、份额历史与指数…", flush=True)
             records = collect()
             save(records)
-        print(f"已写入 {len(records)} 个行情文件，行情交易日 {records['dashboard']['trade_date']}。")
+        print(f"已写入 {len(records)} 个行情文件，行情交易日 {records['live-flow']['date']}。")
         return 0
     except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
         print(f"刷新未完成，保留已有行情。{exc}", file=sys.stderr)

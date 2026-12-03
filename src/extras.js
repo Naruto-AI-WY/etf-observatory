@@ -11,24 +11,24 @@ window.renderExtraSections = function renderExtraSections(ctx) {
   const funds = coreFunds.map(f => ({...f, byDate: new Map(f.points.map(row => [row.date, row]))}));
   const stats = new Map(D['pool-stats-240'].rows.map(row => [row.date, row]));
   const full = row => row && row.core_count > 0 && row.core_count === row.basket_count;
-  const periods = [[63,'近 3 个月'],[126,'近 6 个月'],[252,'近 1 年']];
   const yearOptions = years.map(y => opt(y, y + '年')).join('');
 
   function allocation() {
-    const host = section('sections-before','allocation-index','汪汪队加仓指数估算','以所选区间首个完整披露日的核心池总份额为 100，观察后续发行份额的相对变化。');
-    host.innerHTML = '<div class="choicebar">' + toolSelect('allocation-range','','区间') +
+    const host = section('sections-before','allocation-index','汪汪队加仓指数估算','以所选区间首条披露记录的核心池合计份额为 100。近 3 月、6 月和 1 年分别取最近 60、120 和 240 条记录。');
+    const choices = [[60,'近 3 月'],[120,'近 6 月'],[240,'近 1 年']];
+    host.innerHTML = '<div class="choicebar">' + toolSelect('allocation-range',choices.map(([value,label])=>opt(value,label)).join(''),'区间') +
       '</div><div id="allocation-plot"></div><p class="note" id="allocation-status"></p>';
-    range('allocation-range', periods, () => {
-      const dates = calendar.slice(-Number($('allocation-range').value));
-      const start = dates.map(day => poolDate.get(day)).find(row => full(row) && row.shares_yi > 0);
-      const rows = dates.map(day => {
-        const p = poolDate.get(day);
-        return {label:date(day), value:start && full(p) && p.date >= start.date ? S.allocationIndex(p.shares_yi,start.shares_yi) : null};
-      });
+    const select=$('allocation-range');
+    select.value='240';
+    function update(){
+      const records=pool.slice(-Number(select.value)), start=records[0];
+      const usable=start && number(start.shares_yi) && start.shares_yi>0;
+      const rows=records.map(p=>({label:date(p.date),value:usable?S.allocationIndex(p.shares_yi,start.shares_yi):null}));
       chart('allocation-plot', rows, [series('value','份额指数',colors.green)], {compact:true, title:'核心池加仓指数'});
-      $('allocation-status').textContent = start ? '基准日 ' + date(start.date) + ' · 合计 ' + fmt(start.shares_yi) +
-        ' 亿份 · 区间最新指数 ' + fmt(rows.at(-1)?.value) + '。各日按当时已纳入的基金统计，基金名单变化也会影响指数。' : '当前区间没有可作基准的完整披露日。';
-    });
+      $('allocation-status').textContent = usable ? '基准日 ' + date(start.date) + ' · 合计 ' + fmt(start.shares_yi) +
+        ' 亿份 · 区间最新指数 ' + fmt(rows.at(-1)?.value,1) + '。各日按当时已纳入的基金统计，基金名单变化也会影响指数。' : '当前区间缺少有效的首日份额。';
+    }
+    select.onchange=update;update();
   }
 
   function dailyDetail(day) {

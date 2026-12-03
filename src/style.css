@@ -33,7 +33,7 @@ button:hover, select:hover { border-color: #688898 }
 ::placeholder { color: #586f80 }
 .skip { position: fixed; top: -90px; left: 12px; z-index: 100; padding: 10px 15px; background: white }
 .skip:focus { top: 8px }
-.masthead { position: sticky; top: 0; z-index: 12; background: var(--navy); color: white }
+.masthead { position: sticky; top: 0; z-index: 12; background: #0d2440; color: white }
 .mast-inner, .workspace { width: min(100%, 1600px); margin: auto; padding-inline: var(--page-pad) }
 .mast-inner { height: var(--header); display: flex; align-items: center; justify-content: space-between; gap: 20px }
 .mast-inner h1 { font-size: clamp(18px, 1.45vw, 23px); font-weight: 680 }
@@ -43,7 +43,17 @@ button:hover, select:hover { border-color: #688898 }
 .mark i { display: block; width: 5px; height: 10px; background: #82d9c9; border-radius: 1px }
 .mark i:nth-child(2) { height: 16px }
 .mark i:nth-child(3) { height: 22px; background: #d8faf2 }
-.top-links { display: flex; align-self: stretch; gap: clamp(20px, 2.5vw, 42px) }
+.top-links { display: flex; min-width:0; align-self: stretch; overflow-x:auto; white-space:nowrap; gap:clamp(16px,1.7vw,28px); scrollbar-width:thin; scrollbar-color:#536b84 transparent }
+.top-links a {flex:none}
+#home,#market-overview {scroll-margin-top:var(--header)}
+#home-shares {width:min(calc(100% - 2 * clamp(16px,3.6vw,64px)),1600px);margin:18px auto 0}
+.pool-switch {display:inline-block;font-size:.84rem;margin-top:6px;font-weight:600}
+.rh-periods {display:flex;flex-wrap:wrap;gap:4px;margin-block:5px 9px}
+.rh-periods button {font-size:.87rem;min-height:32px;padding:4px 12px;border-color:#d1e0d9;color:#456454}
+.rh-periods button[aria-pressed=true] {font-weight:700;color:#205e43;background:#e6f2e9;border-color:#97bca7}
+.turn-source {display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:.84rem;color:var(--muted);margin:4px 0 14px}
+.turn-source small {font-size:.8rem}
+#share-day-table h3 {margin-block:12px 6px}
 .top-links a { display: grid; align-items: center; position: relative; color: #cddee7; font-size: 14px }
 .top-links a:hover, .top-links a[aria-current] { color: white }
 .top-links a[aria-current]::after { position: absolute; content: ""; inset: auto 0 0; height: 3px; background: #84dfcf }

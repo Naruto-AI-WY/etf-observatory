@@ -41,7 +41,7 @@ const TrackerCharts = (() => {
     keys.className = 'chart-keys';
     for (const s of series) {
       const name = s.name.replace(/\s*·\s*[左右]轴$/, '');
-      const axis = dual ? (s.axis === 1 ? ' · 右轴' : ' · 左轴') : '';
+      const axis = dual ? ' · '+(s.axisLabel || (s.axis ? '右轴' : '左轴')) : '';
       const entries = s.bar && s.negative ? [[name + '（正）', s.color], [name + '（负）', s.negative]] : [[name, s.color]];
       for (const [label, color] of entries) {
         const key = document.createElement('span'), swatch = document.createElement('i');
@@ -71,13 +71,14 @@ const TrackerCharts = (() => {
     canvas.setAttribute('aria-label', title + '，使用左右方向键逐点查看，Home 和 End 跳至首末。');
     canvas.setAttribute('aria-valuemin', '1');
     canvas.setAttribute('aria-valuemax', String(rows.length));
-    const dual = series.some(s => s.axis === 1);
+    const dual = series.some(s => s.axis > 0);
     if (options.compact) plot.append(chartKeys(series, dual));
     plot.append(canvas, detail);
     host.append(plot);
 
     const ctx = canvas.getContext('2d');
-    const axes = [0, 1].map(side => axisFor(rows, series.filter(s => (s.axis || 0) === side)));
+    const sides = series.some(s => s.axis === 2) ? [0,1,2] : [0,1];
+    const axes = sides.map(side => axisFor(rows, series.filter(s => (s.axis || 0) === side)));
     const fractions = rows.map((r, i) => options.position ? options.position(r) : rows.length === 1 ? .5 : i / (rows.length - 1));
     const last = rows.length - 1;
     const initialIndex = options.initialIndex >= 0 ? Math.min(last, options.initialIndex) : last;
@@ -131,16 +132,18 @@ const TrackerCharts = (() => {
       ctx.textBaseline = 'middle';
       const gutter = axis => axis ? Math.ceil(Math.max(...axis.ticks.map(t => ctx.measureText(t.label).width))) + 12 : 12;
       left = gutter(axes[0]);
-      width = Math.max(1, w - left - (dual ? gutter(axes[1]) : 12));
+      const priceGutter = dual ? gutter(axes[1]) : 12;
+      const indexGutter = axes[2] ? gutter(axes[2]) : 0;
+      width = Math.max(1, w - left - priceGutter - indexGutter);
       const right = left + width, top = axes.some(a => a?.unit) ? 28 : 12, base = h - 26;
       const x = i => left + fractions[i] * width;
       const y = (v, side) => base - (v - axes[side].min) / (axes[side].max - axes[side].min) * (base - top);
       axes.forEach((axis, side) => {
         if (!axis) return;
-        const xx = side ? right + 6 : left - 7;
+        const xx = side ? right + 6 + (side === 2 ? priceGutter : 0) : left - 7;
         ctx.fillStyle = '#405d6b';
         ctx.textAlign = side ? 'right' : 'left';
-        ctx.fillText(axis.unit, side ? w - 2 : 2, 10);
+        ctx.fillText(axis.unit, side ? w - 2 - (side === 1 ? indexGutter : 0) : 2, 10);
         ctx.textAlign = side ? 'left' : 'right';
         for (const {value, label} of axis.ticks) {
           const yy = y(value, side);
@@ -157,7 +160,7 @@ const TrackerCharts = (() => {
         const side = s.axis || 0;
         if (!axes[side]) continue;
         if (s.bar) {
-          const barWidth = Math.max(.8, Math.min(13, width/rows.length * .7)), zero = y(0, side);
+          const barWidth = s.barWidth || Math.max(.8, Math.min(13, width/rows.length * .7)), zero = y(0, side);
           rows.forEach((r, i) => {
             if (!numeric(r[s.key])) return;
             const yy = y(r[s.key], side);

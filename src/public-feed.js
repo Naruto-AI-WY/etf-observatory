@@ -241,7 +241,7 @@
         etfs.push({...fund,...row,hist:history,avg20_yi:avg,source_ts:row.ts,source_name:source});
       }
       const flow = {date,time:stamp,items,source,core_count:funds.filter(f=>f.group==='core').length,quote_count:items.length,total_count:funds.length};
-      const dashboard = {...base,trade_date:date,etfs,source};
+      const dashboard = {...base,trade_date:date,etfs,source,disclosed_summary:base.summary,disclosed_date:base.trade_date};
       const summary = strategy.snapshotSummary(dashboard,flow);
       Object.assign(flow,{amount_yi:summary.amountYi,buy_yi:summary.buyYi,sell_yi:summary.sellYi,net_yi:summary.netYi});
       dashboard.summary = {...base.summary,amount_yi:summary.amountYi,active_net_yi:summary.netYi,ratio:summary.multiple,avg20_yi:summary.avg20Yi,weighted_pct:summary.weightedPct,progress:summary.progress,verdict:summary.activity};
