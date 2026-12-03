@@ -13,9 +13,13 @@ import re
 
 from refresh_snapshots import DATA, HISTORY, MONITOR, QUOTE, ROOT, SYMBOL, api, read_resource
 from reference_snapshot import collect as collect_reference
+from community import CommunityMixin
 
 CHINA = timezone(timedelta(hours=8))
 QUOTE_KEYS = ("live-turnover", "live-flow", "dashboard")
+# SSE notice of December 22, 2025. Weekend make-up workdays stay closed.
+CLOSED_2026 = (("0101", "0103"), ("0215", "0223"), ("0404", "0406"),
+               ("0501", "0505"), ("0619", "0621"), ("0925", "0927"), ("1001", "1007"))
 
 
 def now():
@@ -23,8 +27,11 @@ def now():
 
 
 def session_phase(when):
+    when = when.astimezone(CHINA) if when.tzinfo else when
     if when.weekday() >= 5:
         return "weekend"
+    if when.year == 2026 and any(start <= when.strftime("%m%d") <= end for start, end in CLOSED_2026):
+        return "holiday"
     minute = when.hour * 60 + when.minute
     for boundary, phase in ((555, "premarket"), (565, "auction"), (570, "opening_gap"),
                             (690, "morning"), (780, "lunch"), (900, "afternoon"),
@@ -77,12 +84,13 @@ def history_ready(data, date):
 
 
 def quote_freshness(timestamp, checking):
+    checking = checking.astimezone(CHINA) if checking.tzinfo else checking
     try:
         quoted = datetime.strptime(timestamp, "%Y%m%d%H%M%S").replace(tzinfo=CHINA)
     except (TypeError, ValueError):
         return "awaiting"
     phase = session_phase(checking)
-    if phase in {"premarket", "weekend"}:
+    if phase in {"premarket", "weekend", "holiday"}:
         return "last_session"
     if quoted.date() != checking.date():
         return "last_session" if phase == "afterhours" else "awaiting"
@@ -249,8 +257,10 @@ class QuoteCache:
                 self.refreshing = False
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(CommunityMixin, BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.community_get():
+            return
         path = urlsplit(self.path).path
         try:
             if path in ("/live/status", "/live/quotes"):
@@ -266,6 +276,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(content, "application/json; charset=utf-8")
             elif path in ("/", "/index.html"):
                 self.send_body((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif path == "/apple-touch-icon.png":
+                self.send_body((ROOT / "src" / "assets" / "apple-touch-icon.png").read_bytes(), "image/png")
             elif path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()

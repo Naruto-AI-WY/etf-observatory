@@ -51,12 +51,13 @@
     Object.entries(periodNames).forEach(([key,name])=>select.add(new Option(name,key)));
     const history=$('ref-gold-candles'),detail=$('ref-gold-kbar'),plot=$('gold-plot');
     const snapshots=Object.fromEntries(Object.keys(urls).map(id=>[id,D['gold-'+id]])),cache=new Map();
-    let inView=false,sequence=0,frame=null,activeIndex=-1;
+    let inView=false,sequence=0,frame=null,activeIndex=-1,candleWidth=0;
     function showCandles(){
       if(!frame||select.value==='intraday')return;
       const {rows,convert,label}=frame;
       if(!rows.length){history.textContent='该周期暂无有效 K 线。';detail.hidden=true;return;}
-      const width=Math.max(240,history.clientWidth||730),height=214,left=58,right=12,bottom=24,top=12;
+      const focused=history.contains(document.activeElement),width=Math.max(240,history.clientWidth||730),height=214,left=58,right=12,bottom=24,top=12;
+      candleWidth=width;
       const span=width-left-right,step=span/rows.length,bar=Math.max(.6,step*.65);
       const high=Math.max(...rows.map(p=>convert(p.h))),low=Math.min(...rows.map(p=>convert(p.l)));
       const spread=high-low||Math.abs(high)*.02||1,min=low-spread*.05,max=high+spread*.05;
@@ -71,7 +72,11 @@
         const xx=x(i),from=y(convert(p.o)),to=y(convert(p.c)),hue=p.c>=p.o?'#b7473f':'#257953';
         svg.push('<line x1="'+xx+'" x2="'+xx+'" y1="'+y(convert(p.h))+'" y2="'+y(convert(p.l))+'" stroke="'+hue+'"/><rect x="'+(xx-bar/2)+'" y="'+Math.min(from,to)+'" width="'+bar+'" height="'+Math.max(1,Math.abs(to-from))+'" fill="'+hue+'"/>');
       });
-      [0,rows.length-1].forEach((i,j)=>svg.push('<text x="'+(j?width-right:left)+'" y="'+(height-4)+'" text-anchor="'+(j?'end':'start')+'">'+candleDate(rows[i],select.value)+'</text>'));
+      const ticks=Math.min(rows.length,Math.max(2,Math.min(7,Math.floor(span/95)+1)));
+      Array.from({length:ticks},(_,j)=>Math.round(j*(rows.length-1)/Math.max(1,ticks-1))).forEach((i,j)=>{
+        const anchor=j===0?'start':j===ticks-1?'end':'middle';
+        svg.push('<text x="'+x(i)+'" y="'+(height-4)+'" text-anchor="'+anchor+'">'+candleDate(rows[i],select.value)+'</text>');
+      });
       history.innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="slider" tabindex="0" aria-label="黄金 K 线，左右方向键查看各期" aria-valuemin="1" aria-valuemax="'+rows.length+'">'+svg.join('')+'<line id="ref-gold-cursor" y1="'+top+'" y2="'+(height-bottom)+'" stroke="#536f80" stroke-dasharray="3 3"/></svg>';
       const graph=history.firstChild,cursor=$('ref-gold-cursor');
       function inspect(i){
@@ -87,6 +92,7 @@
         const next={ArrowLeft:activeIndex-1,ArrowRight:activeIndex+1,Home:0,End:rows.length-1}[e.key];
         if(next!==undefined){e.preventDefault();inspect(next);}
       };
+      if(focused)graph.focus({preventScroll:true});
     }
     function paint(data,source,live){
       const period=select.value,spot=data.spot,fx=spot?.fx_rate,cny=unit.value==='cny',label=cny?'元/克':'美元/盎司';
@@ -100,8 +106,14 @@
         const valid=(data.intraday?.points||[]).filter(p=>positive(p.t)&&positive(p.p)).slice().sort((a,b)=>a.t-b.t);
         const anchor=live?Date.now():Number.isFinite(timestamp)?timestamp:valid.at(-1)?.t*1000;
         const day=Number.isFinite(anchor)?localDate(anchor):'';
-        const rows=valid.filter(p=>localDate(p.t*1000)===day&&(!live||p.t*1000<=anchor)).map(p=>({label:localTime(p.t*1000),price:convert(p.p)}));
-        chart('gold-plot',rows,[series('price','现货金价','#9c7124',' '+label)],{compact:true,title:day+' 黄金分时'});
+        const midnight=Date.parse(day+'T00:00:00+08:00');
+        const rows=valid.filter(p=>localDate(p.t*1000)===day&&(!live||p.t*1000<=anchor)).map(p=>({label:localTime(p.t*1000),price:convert(p.p),dayFraction:(p.t*1000-midnight)/86400000}));
+        const first=rows[0]?.price;
+        chart('gold-plot',rows,[series('price','现货金价','#9c7124',' '+label,{extrema:true,fill:'#c49b4d26'})],{
+          compact:true,title:day+' 黄金分时',relativeTo:first,position:r=>r.dayFraction,emptyOutside:true,
+          ticks:w=>(w<560?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h=>[h/24,String(h).padStart(2,'0')+':00']),
+          detail:r=>{const pct=(r.price/first-1)*100;return [day,fmt(r.price)+' '+label,'较首个报价 '+(pct>0?'+':'')+fmt(pct)+'%'];}
+        });
         if(!rows.length)plot.textContent=day+' 暂无已发布的黄金分时点。';
         return;
       }
@@ -129,7 +141,7 @@
       }catch{if(token===sequence){fallback();status.textContent+=' · 实时源连接失败';}}
     }
     select.onchange=()=>{activeIndex=-1;update();};unit.onchange=update;
-    new ResizeObserver(()=>{if(frame&&!history.hidden)showCandles();}).observe(history);
+    new ResizeObserver(()=>{if(frame&&!history.hidden&&Math.max(240,history.clientWidth||730)!==candleWidth)showCandles();}).observe(history);
     paint(snapshots,'本地黄金快照',false);
     new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;if(inView)update();},{rootMargin:'800px'}).observe(host);
     if(location.protocol!=='file:'){

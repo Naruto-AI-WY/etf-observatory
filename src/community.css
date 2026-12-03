@@ -1,0 +1,52 @@
+.ec-assistant {position:fixed;z-index:70;right:clamp(12px,2vw,32px);bottom:max(14px,env(safe-area-inset-bottom));font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;color:#183749}
+.ec-assistant [hidden],.ec-board [hidden],.ec-admin[hidden],.ec-admin [hidden]{display:none!important}
+.ec-assistant *,.ec-board *,.ec-admin *{box-sizing:border-box}
+.ec-assistant button,.ec-board button,.ec-admin button,.ec-inbox-link{font:inherit;font-weight:650;border:1px solid #aec3c9;border-radius:7px;background:#f6faf9;color:#205355;padding:6px 11px;cursor:pointer}
+.ec-assistant button:disabled,.ec-board button:disabled,.ec-admin button:disabled{opacity:.6;cursor:wait}
+.ec-assistant :focus-visible,.ec-board :focus-visible,.ec-admin :focus-visible{outline:3px solid #3183a3;outline-offset:2px}
+.ec-launch{display:flex;justify-content:flex-end}
+.ec-launch button{background:#123c54;color:white;border-color:#30596d;border-radius:16px 0 0 16px;padding:9px 13px;box-shadow:0 4px 15px #09293826}
+.ec-launch [data-compact]{border-radius:0 12px 12px 0;font-size:18px;padding:3px 9px}
+.ec-mini .ec-launch [data-open]{display:none}
+.ec-mini .ec-launch [data-compact]{border-radius:14px}
+.ec-chat{width:min(400px,calc(100vw - 28px));max-height:min(625px,calc(100dvh - 95px));display:flex;flex-direction:column;background:#fff;border:1px solid #c2d3d9;border-radius:15px;margin:0 0 8px;box-shadow:0 12px 45px #0b2d4b2e;overflow:hidden}
+.ec-chat header{display:flex;align-items:center;gap:9px;flex:0 0 auto;background:#113850;color:white;padding:12px 16px}
+.ec-chat header>div{flex:1}
+.ec-chat header strong,.ec-chat header small{display:block;color:white}
+.ec-chat header strong{font-size:1rem}
+.ec-chat header small{color:#bad1df;font-size:.75rem}
+.ec-chat header button{color:#eef7fc;border-color:#568098;background:transparent;padding:4px 8px;font-size:.8rem}
+.ec-chat header [data-close]{font-size:1.25rem;line-height:1}
+.ec-chat-log{overflow:auto;min-height:0;flex:1 1 auto;overscroll-behavior:contain;padding:0 14px;scrollbar-width:thin}
+.ec-chat-log:empty{display:none}
+.ec-chat-log p{margin:10px 0 0;padding:9px 12px;border-radius:8px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ec-question{width:fit-content;margin-left:auto!important;max-width:90%;background:#deeeea;color:#174b4c}
+.ec-answer{background:#f0f5f7;color:#213d4b}
+.ec-refs{display:flex;gap:8px;flex-wrap:wrap;font-size:.8rem;margin:3px 3px 9px}
+.ec-refs a,.ec-inbox-link{color:#15605d}
+.ec-examples{display:flex;flex-wrap:wrap;gap:5px;margin:10px 14px}
+.ec-examples button{font-size:.75rem;padding:4px 7px}
+.ec-ask-form{margin:0;padding:8px 14px 12px;border-top:1px solid #e2e9eb}
+.ec-ask-form label,.ec-compose label,.ec-admin label{display:block;font-weight:650}
+.ec-model-select{margin:0 0 6px}
+.ec-assistant select{font:inherit;color:inherit;padding:2px;max-width:100%}
+.ec-chat textarea,.ec-compose textarea,.ec-admin textarea,.ec-admin input{display:block;width:100%;font:inherit;color:#193946;background:#fff;resize:vertical;border:1px solid #a3b9c1;border-radius:7px;padding:8px;margin:4px 0 8px}
+.ec-chat textarea{min-height:2.6rem;max-height:5.5rem}
+.ec-compose-foot{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.ec-compose-foot small{flex:1 1 70px;color:#57707c;font-size:.78rem}
+.ec-compose-foot button[type=submit],.ec-inbox-link{color:white;background:#165e60;border-color:#165e60}
+.ec-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.ec-board h3{font-size:1rem;margin:0}
+.ec-compose,.ec-my,.ec-admin{border:1px solid #d5e2e5;border-radius:10px;padding:clamp(12px,2vw,20px);min-width:0;background:#fbfcfc}
+.ec-my p,.ec-admin p{margin:.5rem 0 .75rem}
+.ec-inbox-link{display:inline-block;text-decoration:none}
+.ec-mail{border-top:1px solid #d7e2e4;margin:10px 0;padding:10px 0;overflow-wrap:anywhere}
+.ec-mail p{white-space:pre-wrap}
+.ec-mail b{color:#285d55}
+.ec-mail small{color:#566e79}
+.ec-reply{border-left:3px solid #78b3a6;padding-left:8px}
+.ec-admin{margin-top:12px}
+.ec-admin summary{cursor:pointer;font-weight:650}
+.ec-admin input{max-width:26rem}
+@media(max-width:620px){.ec-board{grid-template-columns:1fr}.ec-chat{max-height:calc(100dvh - 87px)}}
+@media(max-height:540px){.ec-chat{overflow-y:auto}.ec-chat-log{min-height:3.1rem}.ec-examples{margin-block:3px}}

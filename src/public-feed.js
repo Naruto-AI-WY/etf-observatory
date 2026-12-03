@@ -54,16 +54,22 @@
     };
   };
 
-  // Polling windows use Beijing time. Only the source can confirm that a
-  // session actually traded (weekday holidays included).
+  // SSE 2026 annual market closure notice (2025-12-22); weekend make-up
+  // workdays remain non-trading days.
+  const closures2026=[
+    ['0101','0103'],['0215','0223'],['0404','0406'],['0501','0505'],
+    ['0619','0621'],['0925','0927'],['1001','1007']
+  ];
   function sessionAt(now) {
-    const local = new Date(now + 8*3600000);
+    const local = new Date(Number(now) + 8*3600000);
     const weekday = local.getUTCDay();
     const date = local.toISOString().slice(0,10).replaceAll('-','');
     const seconds = local.getUTCHours()*3600 + local.getUTCMinutes()*60 + local.getUTCSeconds();
     const minute = Math.floor(seconds/60);
+    const calendarKnown = date.startsWith('2026'), md = date.slice(4);
     let phase;
     if (weekday === 0 || weekday === 6) phase = 'weekend';
+    else if (calendarKnown && closures2026.some(([from,to])=>md>=from&&md<=to)) phase = 'holiday';
     else if (minute < 555) phase = 'premarket';
     else if (minute < 565) phase = 'auction';
     else if (minute < 570) phase = 'opening_gap';
@@ -73,12 +79,12 @@
     else if (minute < 906) phase = 'closing_buffer';
     else phase = 'afterhours';
     const fast = ['auction','morning','afternoon','closing_buffer'].includes(phase);
-    return {date, seconds, phase, fast, key:date + '-' + phase};
+    return {date, seconds, phase, fast, calendarKnown, key:date + '-' + phase};
   }
 
   function quoteFreshness(session, stamp) {
     const {date, seconds, phase} = session;
-    if (phase === 'premarket' || phase === 'weekend') return 'last_session';
+    if (phase === 'premarket' || phase === 'weekend' || phase === 'holiday') return 'last_session';
     if (stamp.slice(0,8) !== date) return phase === 'afterhours' ? 'last_session' : 'awaiting';
     const quoted = +stamp.slice(8,10)*3600 + +stamp.slice(10,12)*60 + +stamp.slice(12,14);
     const start = {auction:555, morning:570, afternoon:780}[phase];
@@ -281,5 +287,5 @@
     }
     return {read};
   }
-  window.ETFPublicFeed = {create};
+  window.ETFPublicFeed = {create,sessionAt,quoteFreshness};
 })();

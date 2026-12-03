@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#143a53">
+  <link rel="icon" type="image/png" href="{{asset:apple-touch-icon.png}}">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>宽基 ETF 观察台 · 成交与资金动向</title>
   <style>/* STYLES */</style>
 </head>
@@ -11,9 +13,9 @@
   <a class="skip" href="#home">跳到首页资金观察台</a>
   <header class="masthead">
     <div class="mast-inner">
-      <h1><a class="brand" href="#home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>宽基 ETF 观察台</a></h1>
+      <h1><a class="brand" href="#home"><img width="45" height="45" src="{{asset:dog-logo-d24479a4.png}}" alt=""><span>宽基 ETF 观察台<small>宽基 ETF 成交额与资金动向</small></span></a></h1>
       <nav class="top-links" aria-label="主要导航"><a href="#home">首页</a><a href="#share-trends">每日份额走势</a><a href="#pool-period">年度与月末份额</a><a href="#index-shares-card">份额、价格与指数</a><a href="#futures-rank-card">期货多空持仓</a><a href="#capital-flow">资金动向</a><a href="#market-volume">市场量能</a><a href="#etf-turnover">成交走势</a><a href="#etf-monitor">实时监控</a><a href="#etf-watchlist">重点 ETF</a><a href="#market-bias">市场指标</a><a href="#margin-changes">融资融券</a><a href="#gold-trends">黄金走势</a><a href="#data-method">策略方法</a></nav>
-      <button class="nav-toggle" id="nav-toggle" aria-controls="jump-nav" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span>栏目目录</button>
+      <span class="header-feed" id="header-feed"></span><button class="nav-toggle" id="nav-toggle" aria-controls="jump-nav" aria-expanded="false"><span class="menu-lines" aria-hidden="true"></span>栏目目录</button>
     </div>
   </header>
   <div id="market-overview"><section id="home" tabindex="-1" aria-label="首页资金观察台"></section></div>
@@ -72,9 +74,24 @@
         <div class="section-head"><div><h2>策略方法与验算</h2><p>选一只 ETF，可查看原始输入、计算公式和本地结果。</p></div></div>
         <div id="method-lab"></div><div id="method-list"></div>
       </section>
-      <footer><span>宽基 ETF 观察台</span><a href="https://dog.etftrack.cc.cd/" target="_blank" rel="noopener noreferrer">参考原站 ↗</a><a href="https://dog.etftrack.cc.cd/#install-guide" target="_blank" rel="noopener noreferrer">原站安装教程 ↗</a><a href="https://dog.etftrack.cc.cd/#message-board" target="_blank" rel="noopener noreferrer">给原站作者留言 ↗</a><a href="https://market.etftrack.cc.cd/" target="_blank" rel="noopener noreferrer">原站市场工具 ↗</a></footer>
+      <section class="card service-card" id="install-guide"><img src="{{asset:apple-touch-icon.png}}" width="56" height="56" alt=""><div><h2>把观察台放到手机桌面</h2><p>添加快捷方式，下次点图标就能查看行情。</p></div><button type="button" data-dialog="install-dialog" aria-haspopup="dialog">查看安装教程</button></section>
+      <section class="card service-card" id="feedback"><div><h2>关注原作者公众号</h2><p>查看汪汪队 ETF 跟踪器的更新。给本观察台维护者的反馈请用下方私密留言。</p><button type="button" data-dialog="feedback-dialog" aria-haspopup="dialog">放大公众号二维码</button> <a href="{{asset:feedback-qr.png}}" download="原作者公众号.png">保存二维码</a></div><button class="qr-preview" type="button" data-dialog="feedback-dialog" aria-label="放大原作者公众号二维码"><img src="{{asset:feedback-qr.png}}" width="100" height="100" alt="原作者公众号二维码"></button></section>
+      <section class="card service-card" id="market-tools"><div><h2>行情早知道</h2><p>查看央行黄金储备与金价对照，以及货币、利率和商品数据。</p></div><a href="https://market.etftrack.cc.cd/" target="_blank" rel="noopener noreferrer">打开原站市场工具 ↗</a></section>
+      <section class="card" id="message-board" aria-label="私密留言"></section>
+      <footer><span>宽基 ETF 观察台</span><a href="#install-guide">安装教程</a><a href="#feedback">公众号</a><a href="#message-board">本站留言与回复</a><a href="https://dog.etftrack.cc.cd/" target="_blank" rel="noopener noreferrer">参考原站 ↗</a></footer>
     </main>
   </div>
+  <dialog id="install-dialog" class="site-dialog" aria-labelledby="install-title"><form method="dialog"><button aria-label="关闭安装教程">关闭</button></form><h2 id="install-title">添加到 iPhone 主屏幕</h2><ol class="install-steps">
+    <li><span><b>打开 Safari</b>在 iPhone 上打开 Safari 浏览器。</span><img src="{{asset:install-safari.webp}}" alt=""></li>
+    <li><span><b>打开观察台</b><a href="https://naruto-ai-wy.github.io/etf-observatory/">宽基 ETF 观察台首页</a></span></li>
+    <li><span><b>找到分享入口</b>部分布局需要先点击地址栏旁的更多菜单。</span><img src="{{asset:install-menu.webp}}" alt="更多菜单"></li>
+    <li><span><b>点击共享</b>选择方框带向上箭头的按钮。</span><img src="{{asset:install-share.webp}}" alt="共享按钮"></li>
+    <li><span><b>添加到主屏幕</b>在共享菜单中选择此项，再点击添加。</span><img src="{{asset:install-add.webp}}" alt="添加到主屏幕选项"></li>
+    <li><span><b>从桌面打开</b>点刚添加的观察台图标。</span><img src="{{asset:install-home.webp}}" alt="桌面图标示例"></li>
+    </ol><h3>Android 手机</h3><p>用手机浏览器打开观察台，在浏览器菜单中选择「添加到主屏幕」或「安装应用」。</p></dialog>
+  <dialog id="feedback-dialog" class="site-dialog feedback-dialog" aria-labelledby="feedback-title"><form method="dialog"><button aria-label="关闭公众号二维码">关闭</button></form><h2 id="feedback-title">原作者公众号</h2><p>用微信扫一扫，或长按保存后在微信中识别。</p><img src="{{asset:feedback-qr.png}}" width="270" height="270" alt="汪汪队 ETF 跟踪器原作者发布的公众号二维码"><a href="{{asset:feedback-qr.png}}" download="原作者公众号.png">保存二维码</a></dialog>
+  <button type="button" id="floating-nav" aria-haspopup="dialog" aria-controls="page-nav-dialog" aria-label="打开页面导航" title="打开页面导航，按住可拖动"><span aria-hidden="true">☰</span><span>导航</span></button>
+  <dialog class="site-dialog" id="page-nav-dialog" aria-labelledby="page-nav-title"><form method="dialog"><button>关闭</button></form><h2 id="page-nav-title">页面导航</h2><p>按住浮动按钮可拖动位置。</p><button type="button" data-nav-compact>收起导航按钮</button><nav aria-label="快速跳转栏目"></nav></dialog>
   <noscript>请启用 JavaScript 查看本地快照与策略计算。</noscript>
   <script type="application/json" id="snapshot">/* DATA */</script>
   <script>/* CODE */</script>

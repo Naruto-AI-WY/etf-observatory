@@ -77,8 +77,8 @@
       const rows = (days ? all.slice(-days) : all).map(r=>({...r,label:date(r.date),official:closes.get(r.date)}));
       const first = rows[0], last = rows.at(-1), delta = last && last.shares_yi-first.shares_yi;
       $('index-shares-summary').textContent = last ? first.label+' 至 '+last.label+' · '+codes.length+'/'+group.etfs.length+' 只 · 期末 '+fmt(last.shares_yi,1)+' 亿份 · 较期初 '+signed(delta,1)+' 亿份'+(first.shares_yi>0?'（'+signed(100*delta/first.shares_yi,1)+'%）':'') : '该选择暂无有效份额记录。';
-      const lines = [series('shares_yi','累计份额','#147663',' 亿份'),series('rep_price',rep,'#307ca3',' 元',{axis:1,axisLabel:'价格轴',dash:true,precision:3})];
-      if (showIndex) lines.push(series('official',group.group+'指数','#8863a0',' 点',{axis:2,axisLabel:'点位轴'}));
+      const lines = [series('shares_yi','累计份额','#147663',' 亿份',{extrema:true,markPrecision:1}),series('rep_price',rep,'#307ca3',' 元',{axis:1,axisLabel:'价格轴',dash:true,precision:3})];
+      if (showIndex) lines.push(series('official',group.group+'指数','#8863a0',' 点',{axis:2,axisLabel:'点位轴',extrema:true}));
       chart('index-shares-chart',rows,lines,{compact:true,title:group.group+'份额、'+rep+'与指数走势'});
       chart('index-shares-bars',rows,[series('delta_yi','份额净变化','#b5463c',' 亿份',{bar:true,negative:'#248269',precision:3})],{compact:true,title:'所选基金每日份额净变化'});
       $('index-shares-extrema').textContent = [extrema(rows,'shares_yi','累计份额',' 亿份',1,fmt),
@@ -125,7 +125,7 @@
     $('pool-period-range').textContent = date(ends[0].date)+' 至 '+date(latest.date)+' · '+annual.size+' 个年度（首尾年度可能不完整） · 最新 '+fmt(latest.shares_yi,1)+' 亿份，覆盖 '+latest.core_count+'/'+latest.basket_count+' 只';
     function paintYears() {
       const lines=comparisonIndexes.filter(([key])=>selected.has(key));
-      chart('pool-period-chart',rows,[series('annual','年末合计份额','#4e9677',' 亿份',{bar:true,barWidth:16}),...lines.map(([key,label,color])=>series(key,label,color,' 点',{axis:1}))],{
+      chart('pool-period-chart',rows,[series('annual','年末合计份额','#4e9677',' 亿份',{bar:true,barWidth:16}),...lines.map(([key,label,color])=>series(key,label,color,' 点',{axis:1,extrema:true}))],{
         compact:true,title:'年度份额与每日指数',position:r=>span?0.025+0.95*(utc(r.date)-start)/span:0.5,
         detail:r=>[(valid(r.annual)?'年末合计 ':'当日合计 ')+fmt(r.shares,1)+' 亿份',...lines.map(([key,label])=>label+' '+fmt(r[key])+' 点')]
       });

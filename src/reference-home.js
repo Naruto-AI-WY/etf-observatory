@@ -31,7 +31,7 @@
     const estimates = [['估算买入','buy'], ['估算卖出','sell'], ['估算净方向','net']].map(([label,key],i) =>
       '<div class="rh-estimate rh-' + key + '"><svg viewBox="0 0 32 32" aria-hidden="true">' + icons[i] + '</svg><div><span>' + label + '</span><strong data-rh="' + key + '">—</strong></div></div>').join('');
     return '<div class="rh-hero"><div class="rh-wrap"><div class="rh-asof"><div><b>资金观察台</b><span data-rh="collection"></span></div><div><span>数据日期</span><strong data-rh="day">—</strong><span data-rh="market-time"></span></div></div>' +
-      '<div class="rh-columns"><div class="rh-left"><div class="rh-intro"><h2>宽基 ETF，<em>国家队动向实时追踪</em></h2><p>观察核心 ETF 的成交、份额变化和规模加权涨跌，寻找资金活动迹象。</p>' +
+      '<div class="rh-columns"><div class="rh-left"><div class="rh-intro"><div class="rh-art" aria-hidden="true">'+[63,58,49,52,41,31,35,22,16,20,9,4].map((y,i)=>'<i style="--x:'+i*8+'%;--y:'+y+'%"></i>').join('')+'</div><h2>宽基 ETF，<em>国家队动向实时追踪</em></h2><p>观察核心 ETF 的成交、份额变化和规模加权涨跌，寻找资金活动迹象。</p>' +
       '<p class="rh-source"><i aria-hidden="true"></i><span data-rh="source"></span></p></div>' +
       '<div class="rh-timing"><b data-rh="share-date"></b><span>参考站交易日采集 18:00、21:30、22:30、23:15</span><span>次日补采 00:30、06:30、08:30、13:30</span></div>' +
       '<div class="rh-estimates">' + estimates + '</div>' +
@@ -47,7 +47,7 @@
       '<p class="rh-caption">净额占成交额在 ±3% 内为买卖接近，超过 3% 且不足 12% 为偏买或偏卖，达到 12% 为明显偏向。</p>' +
       '<div class="rh-split-label"><span>估算买入 <b data-rh="signal-buy">—</b></span><span>估算卖出 <b data-rh="signal-sell">—</b></span></div>' +
       '<div class="rh-split" data-rh="split" role="img"><span data-rh="meter-buy"></span><span data-rh="meter-sell"></span></div><div class="rh-footnote"><span data-rh="basis"></span><span data-rh="coverage"></span></div>' +
-      '<details class="rh-reference" data-rh="reference" hidden><summary>核对原站公开批次</summary><p data-rh="reference-stamp"></p><p data-rh="reference-values"></p></details></section></div>' +
+      '<details class="rh-reference" data-rh="reference" hidden><summary>核对原站公开批次</summary><p data-rh="reference-stamp"></p><p data-rh="reference-values"></p><a href="https://naruto-ai-wy.github.io/etf-observatory/verification/20261203-103452/comparison.csv" download>下载 12 月 3 日 10:34:52 的逐项核对表</a></details></section></div>' +
       '<section class="rh-replay" aria-label="盘中买卖估算时点回放"><div class="rh-replay-head"><h3>时点回放</h3><span data-rh="hint"></span><b data-rh="replay-stat"></b></div>' +
       '<div class="rh-replay-body"><div class="rh-track"><div class="rh-spark" data-rh="spark" aria-hidden="true"></div><input type="range" data-rh="range" min="0" max="0" step="1" value="0" aria-label="选择买卖估算的盘中时点" disabled>' +
       '<div class="rh-axis"><span data-rh="start">—</span><span data-rh="end">—</span></div></div><strong class="rh-selected-time" data-rh="selected">—</strong>' +
@@ -160,6 +160,14 @@
     el['market-time'].textContent = '行情时间 ' + (model.time || '—');
     el.collection.textContent = model.collectedAt ? '最近采集 ' + model.collectedAt : '';
     el.source.textContent = model.sourceLabel || '行情来源待更新';
+    const header=document.getElementById('header-feed');
+    const live=Boolean(model.time) && !/快照|等待|滞后|缓存|最近交易日/.test(model.sourceLabel||'');
+    el.source.parentElement.dataset.live=String(live);
+    if(header){
+      header.dataset.live=String(live);
+      header.textContent=(live?'行情已连接':'行情快照')+' · '+(model.time||'待更新');
+      header.title=[model.sourceLabel,date(model.date),model.time].filter(Boolean).join(' ');
+    }
     el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate);
     el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
     const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount
@@ -182,6 +190,7 @@
     const change = finite(vol.changePct) ? percent(vol.changePct,1,true) + (finite(vol.change) ? '，' + (vol.change < 0 ? '缩量 ' : '增量 ') + money(Math.abs(vol.change),0) : '') : '';
     el['volume-note'].textContent = [change,stamp].filter(Boolean).join(' · ') || '等待市场量能数据';
     el['volume-bar'].style.width = (finite(vol.progress) ? Math.min(100,Math.max(0,vol.progress*100)) : 0) + '%';
+    window.ETFSessionBanner.render(host,D,model);
     const batch = model.referenceBatch;
     el.reference.hidden = !batch;
     if (batch) {

@@ -94,17 +94,68 @@
   }
 
   function flow(){
-    const flow=D['flow-overview'];
-    const host=section('sections-before','capital-flow','核心 ETF 资金动向估算','按交易日披露的份额变化乘当日收盘价，加总后观察不同指数与基金的净申赎。');
-    host.innerHTML='<div class="metrics">'+flow.metrics.map(m=>metric(m.label,signed(m.value_yi)+' 亿',date(m.start_date)+' 起 · '+m.trading_days+' 个交易日',cls(m.value_yi))).join('')+'</div><div class="choicebar">'+toolSelect('flow-level',opt('indexes','按跟踪指数')+opt('etfs','按基金'),'汇总方式')+'<span class="fine">净申赎单位为亿元，截至 '+esc(date(flow.as_of_date))+'</span></div><div id="flow-table"></div>';
-    $('flow-table').insertAdjacentHTML('beforebegin',toolSelect('flow-sort',opt('latest_yi','最新净申赎')+opt('week_yi','近一周')+opt('month_yi','近一月')+opt('ytd_yi','今年以来')+opt('shares_yi','场内份额'),'按数值从高到低'));
-    function render(){const k=$('flow-level').value,group=k==='indexes',key=$('flow-sort').value;
-      const labels=['观察对象',group?'ETF 只数':'跟踪指数','场内份额（亿份）','汇金持仓（2025 年报 · 亿份）',...(group?['持仓披露只数']:[]),'最新净申赎（亿元）','近一周','近一月','今年以来'];
-      $('flow-table').innerHTML=table(labels,flow[k].slice().sort((a,b)=>(b[key]??-Infinity)-(a[key]??-Infinity)).map(r=>[r.name||r.index_name,group?r.etf_count:r.index_name,fmt(r.shares_yi),fmt(group?r.reported_huijin_yi:r.huijin_yi),...(group?[r.reported_huijin_count]:[]),signed(r.latest_yi),signed(r.week_yi),signed(r.month_yi),signed(r.ytd_yi)]));
+    const data=D['flow-overview']||{}, dates=data.recent_dates||[], etfs=data.etfs||[];
+    const host=section('sections-before','capital-flow','国家队 ETF 资金动向估算','按交易日披露的份额变化与价格估算净申赎金额，单位为亿元。');
+    const money=v=>v==null?'—':(v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
+    const periods=[['latest_yi','最新日'],['week_yi','近一周'],['month_yi','近一月'],['ytd_yi','今年以来']];
+    function read(row,key){
+      if(key==='reported_huijin_yi'&&!row.reported_huijin_count)return null;
+      const v=row[key];
+      return v==null||v===''||!Number.isFinite(+v)?null:+v;
     }
-    $('flow-sort').onchange=render;
-    $('flow-level').onchange=render;render();
-    host.insertAdjacentHTML('beforeend','<h3 class="subhead">近 '+flow.recent_dates.length+' 个交易日逐只净申赎</h3><p class="note">单位为亿元，正值为净申购，负值为净赎回。</p>'+table(['基金','代码',...flow.recent_dates.map(date)],flow.daily_matrix.map(r=>[r.name,r.code,...r.values.map(v=>signed(v))]),'最近交易日逐只净申赎'));
+    const basket=data.basket_count??data.core_count;
+    const meta=['最新交易日 '+(date(data.as_of_date)||'—'),'核心观察池 '+(data.core_count??'—')+' 只'];
+    if(data.coverage_count!=null&&basket>data.coverage_count)meta.push('最新日 '+data.coverage_count+'/'+basket+' 只已披露');
+    if(data.fallback_count>0)meta.push('含 '+data.fallback_count+' 只兜底');
+    host.innerHTML='<p class="note">'+esc(meta.join(' · '))+'</p><div class="metrics">'+(data.metrics||[]).map(m=>metric(m.label,money(m.value_yi)+' 亿',date(m.start_date)+' 起 · '+m.trading_days+' 个交易日',cls(m.value_yi))).join('')+'</div>';
+    const name=(r,isFund)=>'<b>'+esc(isFund?r.name:r.index_name)+'</b>'+(isFund?'<small>'+esc(r.code)+'</small>':'');
+    function addTable(title,headers,bodyId,hint){
+      host.insertAdjacentHTML('beforeend','<h3 class="subhead">'+esc(title)+'</h3><p class="note">'+esc(hint)+'</p><div class="tablewrap ref-flow-table" tabindex="0" role="region" aria-label="'+esc(title)+'"><table><thead><tr>'+headers.join('')+'</tr></thead><tbody id="'+bodyId+'"></tbody></table></div>');
+      return $(bodyId);
+    }
+    function sortable(id,title,rows){
+      const group=id==='index', holdings=group?'reported_huijin_yi':'huijin_yi';
+      const columns=[...(group?[['etf_count','ETF数']]:[]),['shares_yi','ETF总份额（亿份）'],[holdings,'2025年报汇金披露（亿份）'],...periods];
+      let sorted='month_yi',descending=true;
+      const headers=(group?['指数品种']:['ETF','跟踪指数']).map(t=>'<th scope="col">'+t+'</th>');
+      columns.forEach(([key,label])=>headers.push('<th scope="col"'+(key===sorted?' aria-sort="descending"':'')+'><button type="button" data-flow-sort="'+id+':'+key+'">'+label+'</button></th>'));
+      const body=addTable(title,headers,'flow-'+id+'-rows','点击列头排序。色条长度表示当前列数值绝对值的相对大小。');
+      function draw(){
+        const list=rows.slice().sort((a,b)=>{
+          const av=read(a,sorted),bv=read(b,sorted);
+          if(av===null||bv===null)return Number(av===null)-Number(bv===null);
+          return descending?bv-av:av-bv;
+        });
+        const max=list.reduce((peak,row)=>Math.max(peak,Math.abs(read(row,sorted)??0)),0);
+        body.innerHTML=list.map(row=>{
+          const cells=columns.map(([key])=>{
+            const v=read(row,key),amount=key!=='shares_yi'&&key!==holdings&&key!=='etf_count';
+            let content=amount?money(v):fmt(v,key==='etf_count'?0:1);
+            if(key===holdings&&group&&v!==null&&row.reported_huijin_count<row.etf_count)content+='<small>'+esc(row.reported_huijin_count)+'/'+esc(row.etf_count)+'只已披露</small>';
+            if(key===sorted&&v!==null)content='<span class="ref-flow-value" style="--bar:'+(max?Math.abs(v)*100/max:0)+'%">'+content+'</span>';
+            return '<td class="'+(amount?cls(v):'')+'">'+content+'</td>';
+          });
+          return '<tr><td>'+name(row,!group)+'</td>'+(group?'':'<td>'+esc(row.index_name)+'</td>')+cells.join('')+'</tr>';
+        }).join('')||'<tr><td colspan="8">暂无完整数据</td></tr>';
+      }
+      const head=body.previousElementSibling;
+      head.onclick=e=>{
+        const button=e.target.closest('[data-flow-sort]');if(!button)return;
+        const key=button.dataset.flowSort.split(':')[1];
+        descending=sorted===key?!descending:true;sorted=key;
+        head.querySelector('[aria-sort]')?.removeAttribute('aria-sort');
+        button.parentElement.setAttribute('aria-sort',descending?'descending':'ascending');draw();
+      };
+      draw();
+    }
+    sortable('index','按跟踪指数汇总',data.indexes||[]);
+    sortable('etf','逐只核心 ETF',etfs);
+    const shortDay=d=>{const parts=date(d).split('-');return parts.length===3?Number(parts[1])+'月'+Number(parts[2])+'日':date(d);};
+    const body=addTable('最近 10 个交易日逐只变化',['ETF','跟踪指数',...dates.map(shortDay)].map(t=>'<th scope="col">'+esc(t)+'</th>'),'flow-daily-rows','红色为净申购，绿色为净赎回。横向滚动可查看全部交易日。');
+    const order=new Map(etfs.map((r,i)=>[r.code,i]));
+    body.innerHTML=(data.daily_matrix||[]).slice().sort((a,b)=>(order.get(a.code)??Infinity)-(order.get(b.code)??Infinity)).map(row=>
+      '<tr><td>'+name(row,true)+'</td><td>'+esc(row.index_name)+'</td>'+dates.map((_,i)=>{const v=row.values?.[i];return '<td class="'+cls(v)+'">'+money(v)+'</td>';}).join('')+'</tr>').join('')||'<tr><td colspan="'+(dates.length+2)+'">暂无逐日明细</td></tr>';
+    const note=document.createElement('p');note.className='note';note.textContent=[data.method,data.holding_note].filter(Boolean).join(' ');host.append(note);
   }
   let renderVolume=()=>{};
   function marketVolume(){
@@ -334,7 +385,8 @@
   function watchlist(){
     const host=section('sections-after','etf-watchlist','重点 ETF 行情与份额变化','搜索名称、代码或指数，点击列头切换排序。');
     host.innerHTML='<div class="choicebar"><input type="search" id="watch-query" placeholder="搜索代码、名称或指数" aria-label="搜索重点 ETF"><span class="fine" id="watch-count"></span></div><div id="watch-table"></div>';
-    const cols=[['name','基金名称'],['code','代码'],['index','指数'],['mktcap_yi','规模（亿）'],['amount_yi','成交额（亿）'],['ratio','较20日基线'],['active','主动净买（亿）'],['pct','涨跌（%）'],['huijin_yi','汇金持仓（25年报·亿份）']];
+    const cols=[['name','基金名称'],['code','代码'],['index','指数'],['mktcap_yi','规模（亿）'],['amount_yi','成交额（亿）'],['ratio','较 20 日均'],['active','主动净买（亿）'],['pct','涨跌（%）'],['huijin_yi','汇金持仓（25年报·亿份）']];
+    host.insertAdjacentHTML('afterbegin','<details class="watch-help"><summary>重点 ETF 列表怎么看？</summary><p>规模取本批报价。较 20 日均使用当日累计成交额除以过去 20 个交易日的日均成交额。首页的成交基线另按盘中进度折算。</p><p>主动净买按内外盘估算，汇金持仓按年报披露。</p></details>');
     let sort='active',order=-1;
     const tableHost=$('watch-table');
     tableHost.innerHTML='<div class="tablewrap" tabindex="0" role="region" aria-label="重点基金行情表"><table><thead><tr>'+cols.map(([key,title])=>'<th scope="col"><button data-key="'+key+'">'+esc(title)+'<span aria-hidden="true"></span></button></th>').join('')+'</tr></thead><tbody></tbody></table></div><p class="note" hidden>没有匹配的基金。</p>';
@@ -347,7 +399,15 @@
         button.lastChild.textContent=chosen?(order<0?' ↓':' ↑'):'';
       });
     }
-    function render(){const rows=dashboard.etfs.map(f=>{const q=live.items.find(x=>x.code===f.code&&x.date===live.date)||f;return {...f,date:q.date||f.date,amount_yi:q.amount_yi,ratio:S.turnoverMultiple(q.amount_yi,f.avg20_yi,S.sessionProgress(q.ts)),active:S.activeFlow(q.amount_yi,q.outer_lots,q.inner_lots)?.netYi,pct:q.pct};});
+    function render(){
+      const quotes=new Map(live.items.filter(x=>x.date===live.date).map(x=>[x.code,x]));
+      const rows=dashboard.etfs.map(f=>{
+        const q=quotes.get(f.code);
+        const dailyMean=S.averagePrior20(f.hist,q?.date).value ?? f.avg20_yi;
+        return {...f,date:q?.date,amount_yi:q?.amount_yi,mktcap_yi:q?.mktcap_yi,
+          ratio:Number.isFinite(q?.amount_yi)&&dailyMean>0?q.amount_yi/dailyMean:null,
+          active:q?S.activeFlow(q.amount_yi,q.outer_lots,q.inner_lots)?.netYi:null,pct:q?.pct};
+      });
       const q=$('watch-query').value.trim().toLowerCase(),items=rows.filter(f=>[f.name,f.code,f.index].join(' ').toLowerCase().includes(q)).sort((a,b)=>{if(a[sort]==null)return b[sort]==null?0:1;if(b[sort]==null)return -1;return order*(typeof a[sort]==='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]);});
       $('watch-count').textContent=items.length+' / '+rows.length+' 只';
       tableHost.querySelector('tbody').innerHTML=items.map(f=>'<tr>'+cols.map(([k])=>'<td class="'+(['active','pct'].includes(k)?cls(f[k]):'')+'">'+esc(['name','code','index'].includes(k)?f[k]:['active','pct'].includes(k)?signed(f[k]):fmt(f[k])+(k==='ratio'?'×':''))+'</td>').join('')+'</tr>').join('');
@@ -383,15 +443,27 @@
   }
   const viewHelpers={D,section,chart,series,table,metric,fmt,signed,date,esc,$,opt};
   shares();ledger();flow();marketVolume();watchlist();ancillary();methods();
+  window.ETFCommunity?.mount(D);
+  document.querySelectorAll('[data-dialog]').forEach(opener=>{
+    opener.onclick=()=>$(opener.dataset.dialog).showModal();
+  });
+  document.querySelectorAll('.site-dialog').forEach(dialog=>{
+    dialog.addEventListener('click',event=>{
+      const box=dialog.getBoundingClientRect();
+      if(event.target===dialog&&(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom))dialog.close();
+    });
+  });
   window.renderExtraSections?.({D,S,section,chart,series,table,metric,range,toolSelect,opt,fmt,signed,date,esc,$,coreFunds});
   const nav=$('jump-nav'),toggle=$('nav-toggle');
   const groups=[
     ['盘中行情',[['home','首页 · 重点池资金判断'],['etf-turnover','成交走势'],['etf-monitor','实时监控'],['etf-watchlist','重点基金行情']]],
     ['资金与份额',[['core-flow-details','资金概览'],['fund-review','盘后资金复核'],['capital-flow','净申赎估算'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
     ['市场观察',[['market-volume','市场量能预估'],['market-bias','60 日乖离率'],['margin-changes','两融 20 日变化'],['margin-daily','每日余额与沪深简报'],['margin-annual','两融年度统计'],['futures-rank-card','期货多空持仓'],['gold-trends','国际黄金走势']]],
-    ['策略研究',[['allocation-index','加仓指数估算'],['national-team-pnl','新增持仓成本与盈亏'],['data-method','策略方法与验算']]]
+    ['策略研究',[['allocation-index','加仓指数估算'],['national-team-pnl','新增持仓成本与盈亏'],['data-method','策略方法与验算']]],
+    ['使用与反馈',[['install-guide','操作教程'],['feedback','原作者公众号'],['market-tools','行情早知道'],['message-board','私密留言']]]
   ];
   $('nav-links').innerHTML=groups.map(([name,links])=>'<div class="nav-group"><h2>'+name+'</h2>'+links.filter(([id])=>$(id)).map(([id,label])=>'<a href="#'+id+'">'+label+'</a>').join('')+'</div>').join('');
+  window.ETFPageNav.mount();
   const wide=matchMedia('(min-width: 1160px)');
   function showNav(open,returnFocus=false){
     nav.hidden=!wide.matches&&!open;

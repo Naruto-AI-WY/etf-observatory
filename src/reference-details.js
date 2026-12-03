@@ -30,7 +30,7 @@
         sub.textContent=prettyDate(latest[0])+(prev?' · 较 '+prettyDate(prev[0])+' '+(delta>0?'+':'')+amount(delta)+' 亿':' · 暂无前一有数据日');
         cell.className='ref-watch-delta';cell.append(v,sub);
       }else cell.textContent='—';
-      const history=past.slice(-30);
+      const history=sorted.slice(-30).map(([date,value])=>({date,value}));
       if(!history.length){spark.textContent='暂无历史成交额';return;}
       const bars=document.createElement('span');bars.className='ref-watch-bars';bars.setAttribute('aria-hidden','true');
       const peak=Math.max(.01,...history.map(p=>p.value));

@@ -1,0 +1,11 @@
+import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+const read=file=>readFile(new URL('../'+file,import.meta.url),'utf8');
+const dir=new URL('../dist/',import.meta.url);
+await mkdir(new URL('server/',dir),{recursive:true});
+await mkdir(new URL('.openai/',dir),{recursive:true});
+const assets={page:'worker/page.html',script:'worker/client.js',style:'worker/style.css'};
+const imports=await Promise.all(Object.entries(assets).map(async ([name,path])=>'const '+name+' = '+JSON.stringify(await read(path))+';'));
+const template=await read('worker/index.js');
+const output=template.replace("import { page, script, style } from './assets.js';",()=>imports.join('\n'));
+await writeFile(new URL('server/index.js',dir),output);
+await copyFile(new URL('../.openai/hosting.json',import.meta.url),new URL('.openai/hosting.json',dir));

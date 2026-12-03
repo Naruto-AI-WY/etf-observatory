@@ -2,6 +2,14 @@
 
 **[打开首页资金观察台](https://naruto-ai-wy.github.io/etf-observatory/)**　[热门宽基成交走势](https://naruto-ai-wy.github.io/etf-observatory/#etf-turnover)
 
+[本站私密留言](https://etf-observatory-inbox.narutowy.chatgpt.site/) 由独立的 ChatGPT Sites 服务保存。访客使用 ChatGPT 登录后可查看自己的留言和回复，指定维护者登录同一网址管理收件箱。管理员身份在服务端配置。页面上的公众号二维码来自参考原站，投递给观察台请使用本站私密留言。
+
+逐只 ETF 表的「较 20 日均」取当前报价日之前最近 20 个有成交记录交易日的均额作分母，近 30 日图将当日盘中累计计入末柱。首页总池的同进度基线单独计算。两融简报支持下载沪深两市 PNG，历史资金表可分别按不同列排序。
+
+2026 年 12 月 3 日 10:34:52 的固定行情批次可重复核算。[逐项核对 CSV](verification/20261203-103452/comparison.csv) · [核对结果](verification/20261203-103452/summary.json) · [来源时间和 SHA-256](verification/20261203-103452/manifest.json)
+
+独立收件箱的 Worker、数据表迁移和测试位于 `hosted-inbox/`。在该目录运行 `node scripts/build.mjs` 和 `node --test scripts/test.mjs`（Node 24）。托管项目绑定 D1 为 `DB`，管理员登录邮箱通过服务端变量 `ETF_INBOX_ADMIN_EMAIL` 设置。
+
 网页版由 GitHub Pages 托管。页面打开后直接从腾讯证券读取公开 ETF 报价与分钟数据，显示行情来源、报价时间和成交曲线截至时间。可在“ETF 实时监控”中立即刷新或暂停。交易时段批量报价缓存约 20 秒，分钟走势约每分钟更新，数据源可能延迟。收盘后显示最近交易日的数据。如果暂时连不上行情源，页面会标明正在使用快照或上次行情。
 
 首页以 34 只核心宽基 ETF 计算买入、卖出、净额、方向分档和规模加权涨跌。回放的历史分钟按价格变化与成交额推算，并按最新内外盘校准。下方市场量能显示沪深京范围和它自己的采样时刻。展开“核对原站公开批次”可查看参考站同一次报价的时间和原始金额。

@@ -9,7 +9,7 @@ window.ReferenceDailyShares = {
     const history=D.dashboard.history.pool.filter(row=>row.delta_yi!=null);
     const levels=indices.map(([key])=>new Map((D[key]?.rows||[]).map(row=>[row.date,row.close])));
     host.innerHTML='<p class="note" id="share-coverage"></p><div id="share-index-controls" class="rh-periods" role="group" aria-label="叠加指数">'+indices.map(([,label],i)=>'<button type="button" data-share-idx="'+i+'" aria-pressed="'+(i===0)+'">'+label+'</button>').join('')+'</div><div id="shares-plot"></div>'+
-      '<p class="note">点击柱条或用方向键选择交易日，可核对当日逐只 ETF 的份额与二级市场成交。</p><details id="share-by-day" class="method"><summary>查看所选交易日逐只 ETF 明细</summary><label>交易日 <select id="share-day"></select></label><div id="share-day-table"></div></details>';
+      '<p class="note">点选指数线查看收盘点位，点选柱条或用方向键查看对应交易日的 ETF 明细。</p><p id="share-index-point" class="readout" hidden></p><details id="share-by-day" class="method"><summary>查看所选交易日逐只 ETF 明细</summary><label>交易日 <select id="share-day"></select></label><div id="share-day-table"></div></details>';
     let days=60,control;
     const picker=$('share-day'),detail=$('share-by-day');
     function drawDetail(){
@@ -29,9 +29,12 @@ window.ReferenceDailyShares = {
       if(selected.some(r=>r.date===previous))picker.value=previous;
       $('share-coverage').textContent=last?date(selected[0].date)+' 至 '+date(last.date)+' · '+selected.length+' 个交易日 · 最新净变化 '+signed(last.delta_yi,3)+' 亿份':'暂无已披露的份额变化';
       const lines=[series('delta','份额净变化','#cb6456',' 亿份',{bar:true,negative:'#3b9974'})];
-      indices.forEach(([,label,color],i)=>{if(panel.querySelector('[data-share-idx="'+i+'"]').getAttribute('aria-pressed')==='true')lines.push(series('index'+i,label,color,' 点',{axis:1}));});
+      indices.forEach(([,label,color],i)=>{if(panel.querySelector('[data-share-idx="'+i+'"]').getAttribute('aria-pressed')==='true')lines.push(series('index'+i,label,color,' 点',{axis:1,extrema:true}));});
       const rows=selected.map(r=>({label:date(r.date),date:r.date,delta:r.delta_yi,...Object.fromEntries(levels.map((v,i)=>['index'+i,v.get(r.date)]))}));
-      control=chart('shares-plot',rows,lines,{compact:true,commitOnly:true,previewOnHover:true,onInspect(row){picker.value=row.date;detail.open=true;drawDetail();}});
+      const point=$('share-index-point');point.hidden=true;
+      control=chart('shares-plot',rows,lines,{compact:true,commitOnly:true,previewOnHover:true,
+        onLineSelect(row,line){point.textContent=date(row.date)+' · '+line.name+'收盘 '+fmt(row[line.key])+' 点';point.hidden=false;},
+        onInspect(row){point.hidden=true;picker.value=row.date;detail.open=true;drawDetail();}});
       if(detail.open && picker.value){control?.selectLabel(date(picker.value));drawDetail();}
     }
     panel.querySelector('.rh-periods').onclick=e=>{const b=e.target.closest('[data-share-days]');if(b){days=Number(b.dataset.shareDays);update();}};

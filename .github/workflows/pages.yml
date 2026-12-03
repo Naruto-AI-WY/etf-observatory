@@ -73,6 +73,9 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/
+          cp src/assets/apple-touch-icon.png _site/
+          mkdir -p _site/verification
+          cp -R verification/20261203-103452 _site/verification/
           cp data/share-detail-history.json _site/share-detail-history.json
           cp data/reference-home.json _site/reference-home.json
           python3 tools/reference_snapshot.py _site/reference-home.json --fallback-url "$SITE_URL/reference-home.json"

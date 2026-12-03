@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const palette={all:'#687e8b',star:'#bf435e',chinext:'#9c7320',csi300:'#3873a6',csi500:'#3b8376',csi1000:'#7155a1',csi2000:'#ac6228',microcap:'#795b66'};
+  const palette={all:'#688190',star:'#c34f65',chinext:'#bd9254',csi300:'#4283a0',csi500:'#70a49b',csi1000:'#8067ac',csi2000:'#cd793f',microcap:'#849541'};
+  const codes={all:'000985',star:'588000',chinext:'159915',csi300:'000300',csi500:'000905',csi1000:'000852',csi2000:'932000',microcap:'BK1158'};
   function render({D,section,chart,series,fmt,$}){
     const baskets=D['market-history']?.bias||[],selected=new Set(['star','csi1000','csi2000','microcap']);
     const host=section('sections-after','market-bias','60 日乖离率','各对象分别以收盘价除以最近 60 个交易日均价，再减 1。勾选对象可在同一坐标轴对照。');
@@ -11,8 +12,12 @@
     for(const basket of baskets){
       const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';
       const last=basket.rows?.at(-1);
-      input.checked=selected.has(basket.id);label.append(input,basket.name+' '+(last?fmt(last[1])+'%':'—'));field.append(label);
-      if(last)label.title=last[0];
+      const copy=document.createElement('span'),meta=document.createElement('small'),value=document.createElement('strong');
+      input.checked=selected.has(basket.id);input.style.accentColor=palette[basket.id]||'#688190';
+      copy.append(basket.name);meta.textContent=[codes[basket.id],last?.[0]].filter(Boolean).join(' · ');copy.append(meta);
+      value.textContent=last&&Number.isFinite(last[1])?(last[1]>0?'+':'')+fmt(last[1])+'%':'—';
+      if(last)value.style.color=last[1]>0?'#ac392f':last[1]<0?'#176e49':'inherit';
+      label.append(input,copy,value);field.append(label);
       controls.push([basket,input]);input.onchange=draw;
     }
     function draw(){
@@ -23,8 +28,10 @@
       if(latest&&months){
         const d=new Date(latest+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-months);start=d.toISOString().slice(0,10);
       }
-      const sameDay=baskets.map(b=>b.rows?.at(-1)).filter(p=>p&&p[0]===latest&&Number.isFinite(p[1]));
-      $('ref-bias-summary').textContent=latest?latest+' · 同日有数据 '+sameDay.length+' 个 · 高于均线 '+sameDay.filter(p=>p[1]>0).length+' 个 · 低于均线 '+sameDay.filter(p=>p[1]<0).length+' 个':'暂无同日数据。';
+      const sameDay=baskets.map(b=>({name:b.name,p:b.rows?.at(-1)})).filter(({p})=>p&&p[0]===latest&&Number.isFinite(p[1]));
+      const above=sameDay.filter(({p})=>p[1]>0).length,below=sameDay.filter(({p})=>p[1]<0).length;
+      const lowest=sameDay.reduce((a,b)=>!a||b.p[1]<a.p[1]?b:a,null);
+      $('ref-bias-summary').textContent=lowest?latest+' · 同日有数据 '+sameDay.length+' 个 · 高于均线 '+above+' 个 · 低于均线 '+below+' 个 · 位于均线 '+(sameDay.length-above-below)+' 个。'+lowest.name+'乖离率最低，为 '+fmt(lowest.p[1])+'%。':'暂无同日数据。';
       extremes.replaceChildren();
       for(const basket of enabled){
         const matches=(basket.rows||[]).filter(([day,value])=>day>=start&&Number.isFinite(value));
@@ -37,8 +44,8 @@
         element.textContent=basket.name+' · '+last[0]+' '+fmt(last[1])+'% · 区间最高 '+fmt(high[1])+'%（'+high[0]+'） · 最低 '+fmt(low[1])+'%（'+low[0]+'）';
         extremes.append(element);
       }
-      const lines=enabled.map(b=>series(b.id,b.name,palette[b.id]||'#396a80','%'));
-      chart('bias-plot',[...rows.values()].sort((a,b)=>a.label.localeCompare(b.label)),lines,{compact:true,title:'60 日乖离率'});
+      const lines=enabled.map(b=>series(b.id,b.name,palette[b.id]||'#396a80','%',{extrema:true}));
+      chart('bias-plot',[...rows.values()].sort((a,b)=>a.label.localeCompare(b.label)),lines,{compact:true,marketAxis:'percent',resetOnLeave:true,title:'60 日乖离率'});
       if(!enabled.length)$('bias-plot').textContent='请选择至少一个观察对象。';
     }
     range.onchange=draw;draw();
