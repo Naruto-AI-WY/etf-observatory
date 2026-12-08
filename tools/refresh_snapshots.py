@@ -5,8 +5,11 @@ and cross-source checks finish before an existing JSON file is replaced.
 """
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import gzip
@@ -33,6 +36,33 @@ MONITOR = (
 INDEXES = ("sz399006", "sh000688", "sh000300", "sh000016", "sh000905", "sh000852", "sh000510")
 DATE = re.compile(r"\d{8}")
 SYMBOL = re.compile(r"(sh|sz)\d{6}")
+reference_lock = Lock()
+next_reference_request = 0.0
+
+
+def wait_for_reference():
+    global next_reference_request
+    while True:
+        with reference_lock:
+            now = time.monotonic()
+            delay = next_reference_request - now
+            if delay <= 0:
+                next_reference_request = now + 1.25
+                return
+        time.sleep(delay)
+
+
+def reference_cooldown(header):
+    global next_reference_request
+    try:
+        seconds = int(header)
+    except (TypeError, ValueError):
+        try:
+            seconds = parsedate_to_datetime(header).timestamp() - time.time()
+        except (TypeError, ValueError, OverflowError):
+            seconds = 60
+    with reference_lock:
+        next_reference_request = max(next_reference_request, time.monotonic() + max(1, seconds))
 
 
 def api(endpoint, **params):
@@ -42,7 +72,10 @@ def api(endpoint, **params):
 def read_resource(job):
     name, url, fields = job
     headers = {"User-Agent": "ETF-Tracker-Local/1.0", "Accept-Encoding": "gzip"}
+    reference = url.startswith(SITE + "/api/")
     for attempt in range(2):
+        if reference:
+            wait_for_reference()
         try:
             with urlopen(Request(url, headers=headers), timeout=20) as response:
                 content = response.read()
@@ -57,6 +90,8 @@ def read_resource(job):
                 raise ValueError("缺少所需数据 " + ", ".join(fields))
             return name, obj
         except (OSError, ValueError) as exc:
+            if reference and isinstance(exc, HTTPError) and exc.code == 429:
+                reference_cooldown(exc.headers.get("Retry-After"))
             if attempt:
                 raise RuntimeError(f"{name} 读取失败（{exc}）") from exc
             time.sleep(0.5)
