@@ -39,6 +39,45 @@ window.ETFDistributions = (() => {
       return {name,unit,value,change:same&&Number.isFinite(value)&&Number.isFinite(prev)&&prev!==0?(value-prev)/Math.abs(prev)*100:null};
     });
   }
+  function drawSides(host,sides,titles,unit,fmt,esc){
+      host.innerHTML=sides.map((items,i)=>{
+        const sum=items.reduce((n,r)=>n+r.value,0),title=titles[i];
+        let offset=0;
+        const arcs=items.map((r,j)=>{
+          const start=offset,pct=100*r.value/sum;offset+=pct;
+          const hint=esc(r.name+' · '+fmt(r.value)+' '+unit+' · '+fmt(pct,1)+'%');
+          return '<circle cx="60" cy="60" r="45" pathLength="100" fill="none" stroke-width="19" stroke="'+palette[j%palette.length]+'" stroke-dasharray="'+pct+' '+(100-pct)+'" stroke-dashoffset="'+(-start)+'" transform="rotate(-90 60 60)" tabindex="0" aria-label="'+hint+'" data-hint="'+hint+'"><title>'+hint+'</title></circle>';
+        });
+        const lines=items.map((r,j)=>'<tr><td><i style="background:'+palette[j%palette.length]+'"></i>'+esc(r.name)+(r.code?' <small>'+esc(r.code)+'</small>':'')+'</td><td>'+fmt(r.value)+'</td><td>'+fmt(100*r.value/sum,1)+'%</td></tr>').join('');
+        return '<article><h3>'+title+'</h3><div class="fd-ring"><svg viewBox="0 0 120 120" aria-label="'+title+'分布"><circle cx="60" cy="60" r="45" fill="none" stroke="#e1e8ea" stroke-width="19"/>'+arcs.join('')+'</svg><b>'+fmt(sum)+'<small>'+unit+'</small></b></div><output class="fd-hint"></output>'+(items.length?'<table><thead><tr><th>项目</th><th>'+unit+'</th><th>占比</th></tr></thead><tbody>'+lines+'</tbody></table>':'<p>该方向暂无有效项目</p>')+'</article>';
+      }).join('');
+      for(const arc of host.querySelectorAll('[data-hint]')){
+        const show=()=>{arc.closest('article').querySelector('output').textContent=arc.dataset.hint;};
+        arc.onpointerenter=arc.onfocus=arc.onclick=show;
+      }
+  }
+  function fresh(stamp,now){
+    const china=new Date(now+28800000),m=china.getUTCHours()*60+china.getUTCMinutes();
+    if(china.getUTCDay()%6===0||!((m>=570&&m<=690)||(m>=780&&m<=900)))return true;
+    const iso=stamp.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/,'$1-$2-$3T$4:$5:$6+08:00');
+    const age=now-Date.parse(iso);
+    return age>=-60000&&age<=120000;
+  }
+  function marketPanel(parent,id,title){
+    const panel=document.createElement('details'),summary=document.createElement('summary'),meta=document.createElement('p'),body=document.createElement('div');
+    panel.id=id;panel.className='method';summary.textContent=title;meta.className='note';body.className='fd-grid';
+    panel.append(summary,meta,body);parent.append(panel);
+    let update;
+    panel.addEventListener('toggle',()=>{if(panel.open)update?.();});
+    return (rows,titles,fmt,esc)=>{
+      update=()=>{
+        const sides=titles.map((_,i)=>ranked(rows,i?-1:1));
+        meta.textContent='有效报价 '+rows.filter(r=>Number.isFinite(r.value)).length+'/'+rows.length+' 只 · 单位为亿元';
+        drawSides(body,sides,titles,'亿元',fmt,esc);
+      };
+      if(panel.open)update();
+    };
+  }
   function render({D,section,fmt,date,esc,$,metric}){
     const host=section('sections-before','flow-breakdown','ETF 申赎分布','按披露日查看净申购与净赎回。金额由份额变化与收盘价估算。');
     const pair=D['flow-comparison']||{},overview=D['flow-overview']||{},cur=pair.current;
@@ -62,21 +101,7 @@ window.ETFDistributions = (() => {
       const note=top?'各方向以前十只合计为占比分母':(scope==='daily'?'逐日估算':periods[period])+' · 各方向以全部有效项目合计为分母';
       $('fd-meta').textContent=stamp+' · '+note+' · '+gap+' 项缺失';
       report={stamp,sides,unit,title:$('fd-scope').selectedOptions[0].textContent,note};
-      $('fd-pies').innerHTML=sides.map((items,i)=>{
-        const sum=items.reduce((n,r)=>n+r.value,0),title=i?'净赎回':'净申购';
-        let offset=0;
-        const arcs=items.map((r,j)=>{
-          const start=offset,pct=100*r.value/sum;offset+=pct;
-          const hint=esc(r.name+' · '+fmt(r.value)+' '+unit+' · '+fmt(pct,1)+'%');
-          return '<circle cx="60" cy="60" r="45" pathLength="100" fill="none" stroke-width="19" stroke="'+palette[j%palette.length]+'" stroke-dasharray="'+pct+' '+(100-pct)+'" stroke-dashoffset="'+(-start)+'" transform="rotate(-90 60 60)" tabindex="0" aria-label="'+hint+'" data-hint="'+hint+'"><title>'+hint+'</title></circle>';
-        });
-        const lines=items.map((r,j)=>'<tr><td><i style="background:'+palette[j%palette.length]+'"></i>'+esc(r.name)+(r.code?' <small>'+esc(r.code)+'</small>':'')+'</td><td>'+fmt(r.value)+'</td><td>'+fmt(100*r.value/sum,1)+'%</td></tr>').join('');
-        return '<article><h3>'+title+'</h3><div class="fd-ring"><svg viewBox="0 0 120 120" aria-label="'+title+'分布"><circle cx="60" cy="60" r="45" fill="none" stroke="#e1e8ea" stroke-width="19"/>'+arcs.join('')+'</svg><b>'+fmt(sum)+'<small>'+unit+'</small></b></div><output class="fd-hint"></output>'+(items.length?'<table><thead><tr><th>项目</th><th>'+unit+'</th><th>占比</th></tr></thead><tbody>'+lines+'</tbody></table>':'<p>该方向暂无有效项目</p>')+'</article>';
-      }).join('');
-      for(const arc of $('fd-pies').querySelectorAll('[data-hint]')){
-        const show=()=>{arc.closest('article').querySelector('output').textContent=arc.dataset.hint;};
-        arc.onpointerenter=arc.onfocus=arc.onclick=show;
-      }
+      drawSides($('fd-pies'),sides,['净申购','净赎回'],unit,fmt,esc);
       $('fd-save').disabled=$('fd-copy').disabled=!sides.some(s=>s.length);
       $('fd-status').textContent='';
     }
@@ -102,5 +127,5 @@ window.ETFDistributions = (() => {
     for(const id of ['fd-scope','fd-unit','fd-period','fd-day'])$(id).onchange=draw;
     draw();
   }
-  return {render,metrics,ranked,overviewRows,dayRows};
+  return {render,metrics,marketPanel,fresh,ranked,overviewRows,dayRows};
 })();

@@ -281,3 +281,5 @@ footer { padding: 8px 4px 0 }
   .workspace { display: block; padding: 0 }
   .card { break-inside: avoid }
 }
+
+.column-toggle{display:block;margin:12px 0 0 auto;font-size:.8rem}.column-closed>:not(.column-toggle){display:none!important}.column-closed{min-height:0}.column-closed .column-toggle{margin:0;width:100%;text-align:left}

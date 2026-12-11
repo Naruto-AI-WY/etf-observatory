@@ -241,3 +241,8 @@
 .fd-grid td small{color:#52666b}
 #flow-breakdown [hidden]{display:none}
 @media(max-width:650px){.fd-grid{grid-template-columns:minmax(0,1fr)}}
+
+.rh-axis{position:relative}.rh-tick{position:absolute;transform:translateX(-50%)}
+@media(max-width:600px){.rh-tick:nth-of-type(even){display:none}}
+
+.rh-share{font:inherit;font-size:.8rem;padding:.35em .6em;color:inherit;background:transparent;border:1px solid #63869a;border-radius:.4em}

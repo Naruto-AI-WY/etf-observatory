@@ -98,6 +98,27 @@
     notes.before(host.querySelector('.rh-distribution'));
     host.querySelector('.rh-reference').append(notes);
     const el = Object.fromEntries([...host.querySelectorAll('[data-rh]')].map(n => [n.dataset.rh,n]));
+    const share=document.createElement('button'),dialog=document.createElement('dialog');
+    share.type='button';share.className='rh-share';share.textContent='分享当前时点';
+    dialog.className='site-dialog';dialog.setAttribute('aria-label','分享行情');
+    dialog.innerHTML='<form method="dialog"><button>关闭</button></form><h2>分享当前时点</h2><canvas width="880" height="400" style="max-width:100%;height:auto"></canvas><div class="actions"><button data-action="download">保存行情图</button><button data-action="copy">复制行情图</button><button data-action="link">复制网站链接</button></div><p role="status"></p>';
+    host.querySelector('.rh-replay-head').append(share);host.append(dialog);
+    const canvas=dialog.querySelector('canvas'),notice=dialog.querySelector('[role=status]');
+    let filename='';
+    share.onclick=()=>{
+      const ctx=canvas.getContext('2d'),stamp=el.day.textContent+' '+el.selected.textContent;
+      ctx.fillStyle='#153745';ctx.fillRect(0,0,880,400);ctx.fillStyle='#fff';ctx.font='bold 34px sans-serif';ctx.fillText('宽基 ETF 观察台',40,62);
+      ctx.font='23px sans-serif';ctx.fillText(stamp+' · '+el.count.textContent,40,112);
+      const values=[['估算买入',el.buy],['估算卖出',el.sell],['净方向',el.net]];
+      values.forEach(([label,node],i)=>{const x=40+280*i;ctx.fillStyle='#a9d8d0';ctx.font='22px sans-serif';ctx.fillText(label,x,185);ctx.fillStyle='#fff';ctx.font='bold 32px sans-serif';ctx.fillText(node.textContent,x,238,255);});
+      ctx.font='22px sans-serif';ctx.fillText('上证指数 '+el['index-price'].textContent+'   '+el['index-pct'].textContent,40,310);
+      ctx.font='18px sans-serif';ctx.fillText(el.source.textContent+' · 买卖方向为估算',40,364);
+      filename='宽基ETF-'+stamp.replace(/[: ]/g,'-')+'.png';notice.textContent='';dialog.showModal();
+    };
+    const png=()=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error()),'image/png'));
+    dialog.querySelector('[data-action="download"]').onclick=async()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(await png());a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch{notice.textContent='保存失败，请重试';}};
+    dialog.querySelector('[data-action="copy"]').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':png()})]);notice.textContent='图片已复制';}catch{notice.textContent='当前浏览器未允许复制，可保存行情图';}};
+    dialog.querySelector('[data-action="link"]').onclick=async()=>{const url='https://naruto-ai-wy.github.io/etf-observatory/#home';try{await navigator.clipboard.writeText(url);notice.textContent='网址已复制';}catch{notice.textContent=url;}};
     const state = {el, model:null, points:[], pinned:null};
     function select(index) {
       if (!state.points.length) return;
@@ -105,7 +126,18 @@
       state.pinned = i === state.points.length - 1 ? null : state.points[i].time;
       drawSelection(state);
     }
-    el.range.oninput = () => select(Number(el.range.value));
+    function selectMinute(minute) {
+      let nearest=0;
+      state.points.forEach((p,i)=>{if(Math.abs(tradingMinute(p.time)-minute)<=Math.abs(tradingMinute(state.points[nearest].time)-minute))nearest=i;});
+      select(nearest);
+    }
+    el.range.oninput = () => selectMinute(Number(el.range.value));
+    el.range.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)||!state.points.length)return;
+      e.preventDefault();
+      const i=state.pinned===null?state.points.length-1:state.points.findIndex(p=>p.time===state.pinned);
+      select(i+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1));
+    };
     el.latest.onclick = () => {
       state.pinned = null;
       drawSelection(state);
@@ -114,7 +146,7 @@
     function seek(e) {
       if (state.points.length < 2) return;
       const box = el.spark.getBoundingClientRect();
-      if (box.width) select(Math.round((e.clientX - box.left) / box.width * (state.points.length - 1)));
+      if (box.width) selectMinute(+el.range.min+(e.clientX-box.left)/box.width*(el.range.max-el.range.min));
     }
     el.spark.onpointerdown = e => {
       if (e.button !== 0 || state.points.length < 2) return;
@@ -124,22 +156,38 @@
     mounted.set(host,state);
     return state;
   }
+  function tradingMinute(t){
+    const [h,m]=t.split(':').map(Number);
+    return h*60+m-(h>=13?660:570);
+  }
   function plot(state) {
     const {points,el} = state;
     const w = 1000, h = 58;
-    const bound = Math.max(1,...points.filter(p=>finite(p.minuteAmount)).map(p=>p.minuteAmount));
+    const start=points.length?tradingMinute(points[0].time):0,end=points.length?tradingMinute(points.at(-1).time):0;
+    const bound = Math.max(0,...points.filter(p=>finite(p.minuteAmount)).map(p=>p.minuteAmount))||1;
     let curve = '', previousValid = false;
     for (let i = 0; i < points.length; i++) {
       const value = points[i].minuteAmount;
       if (!finite(value)) {previousValid = false;continue;}
-      const x = points.length === 1 ? w : i / (points.length - 1) * w;
-      curve += (previousValid ? 'L' : 'M') + x.toFixed(2) + ' ' + (h-2 - value/bound*(h-5)).toFixed(2);
+      const minute=tradingMinute(points[i].time);
+      const x = end===start ? w : (minute-start)/(end-start)*w;
+      curve += (previousValid && minute-tradingMinute(points[i-1].time)===1 ? 'L' : 'M') + x.toFixed(2) + ' ' + (h-2 - value/bound*(h-5)).toFixed(2);
       previousValid = true;
     }
     el.spark.innerHTML = '<svg viewBox="0 0 1000 58" preserveAspectRatio="none" focusable="false"><path class="rh-zero" d="M0 56H1000"/><path class="rh-line" d="' + curve + '"/></svg><i></i>';
     el.start.textContent = time(points[0]?.time);
     el.end.textContent = points.length ? time(points.at(-1).time) + ' 最新' : '—';
-    el.range.max = String(Math.max(0,points.length - 1));
+    const axis=el.start.parentElement;
+    axis.querySelectorAll('.rh-tick').forEach(t=>t.remove());
+    for(let minute=30;minute<end;minute+=30){
+      const position=(minute-start)/(end-start);
+      if(position<=0.10||position>=0.88)continue;
+      const tick=document.createElement('span'),wall=minute+(minute<=120?570:660);
+      tick.className='rh-tick';tick.style.left=(100*position)+'%';
+      tick.textContent=minute===120?'午休':String(Math.floor(wall/60)).padStart(2,'0')+':'+String(wall%60).padStart(2,'0');
+      axis.append(tick);
+    }
+    el.range.min=String(start);el.range.max=String(end);
     el.range.disabled = points.length < 2;
   }
   function drawSelection(state) {
@@ -180,13 +228,18 @@
     const coverage = historical ? (p.coverage ?? model.replayCoverage) : model.coverage;
     text('coverage',finite(coverage) && finite(model.poolCount) ? (historical ? '回放分时 ' : '核心报价 ') + coverage + '/' + model.poolCount + ' 只' : '');
     text('replay-stat',finite(p.net) ? observed + ' 分钟成交 '+money(p.minuteAmount)+' · 净方向 ' + money(p.net,2,true) + ' · ' + percent(p.netPct,2,true) : '');
+    if(historical && finite(p.net)){
+      const now=points.at(-1);
+      const delta=finite(now.indexPrice)&&finite(p.indexPrice)?' · 上证 '+quantity(now.indexPrice-p.indexPrice,' 点',2,true):'';
+      el['replay-stat'].append(document.createElement('br'),'此后至 '+time(now.time)+' 净额 '+money(now.net-p.net,2,true)+' · 成交 '+money(Math.max(0,now.amount-p.amount),2,true)+delta);
+    }
     el['replay-stat'].dataset.sign = signClass(p.net);
     text('selected',observed);text('index-pct',percent(p.indexPct,2,true));el['index-pct'].dataset.sign = signClass(p.indexPct);
     text('index-price',finite(p.indexPrice) ? digits(p.indexPrice) + ' · ' + time(p.indexTime || p.time) : '暂无对应点位');
-    el.range.value = String(Math.max(0,i));
+    el.range.value = String(p.time?tradingMinute(p.time):0);
     el.range.setAttribute('aria-valuetext',observed + (historical ? ' 回放' : ' 最新估算'));
     const marker = el.spark.querySelector('i');
-    marker.hidden = i < 0;marker.style.left = (last > 0 ? i * 100/last : 100) + '%';
+    marker.hidden = i < 0;marker.style.left = (el.range.max>+el.range.min?(el.range.value-el.range.min)*100/(el.range.max-el.range.min):100)+'%';
     el.latest.disabled = !historical;text('latest',historical ? '返回最新' : '已跟随最新');
   }
   function render(host,D,options={}) {

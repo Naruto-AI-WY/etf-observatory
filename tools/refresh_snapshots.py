@@ -106,6 +106,7 @@ def base_resources():
         ("market-volume", api("market-volume"), ["date", "points", "markets"]),
         ("market-history", api("market-history"), ["bias", "margin", "exchanges"]),
         ("margin-liquidity", api("margin-liquidity"), ["margin"]),
+        ("recovery-preview", api("recovery-preview"), ["pool", "pool_holdings", "groups", "sessions"]),
         ("tips-rate", api("tips-rate"), ["points"]),
         ("shanghai-index", api("shanghai-index"), ["rows"]),
         ("futures-20", api("futures-position-rank", days=20), ["as_of", "index", "bond"]),

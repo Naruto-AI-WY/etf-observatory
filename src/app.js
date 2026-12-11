@@ -400,6 +400,7 @@
         button.lastChild.textContent=chosen?(order<0?' ↓':' ↑'):'';
       });
     }
+    const distribution=window.ETFDistributions.marketPanel(host,'watch-active-distribution','主动买卖净额分布');
     function render(){
       const quotes=new Map(live.items.filter(x=>x.date===live.date).map(x=>[x.code,x]));
       const rows=dashboard.etfs.map(f=>{
@@ -411,6 +412,11 @@
       });
       const q=$('watch-query').value.trim().toLowerCase(),items=rows.filter(f=>[f.name,f.code,f.index].join(' ').toLowerCase().includes(q)).sort((a,b)=>{if(a[sort]==null)return b[sort]==null?0:1;if(b[sort]==null)return -1;return order*(typeof a[sort]==='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]);});
       $('watch-count').textContent=items.length+' / '+rows.length+' 只';
+      distribution(items.map(f=>{
+        const quote=quotes.get(f.code),stamp=String(quote?.source_ts||quote?.ts||'').replace(/\D/g,'').slice(0,14);
+        const valid=quote&&quote.outer_lots>=0&&quote.inner_lots>=0&&window.ETFDistributions.fresh(stamp,Date.now());
+        return {name:f.name,code:f.code,value:valid?f.active:null};
+      }),['净买入','净卖出'],fmt,esc);
       tableHost.querySelector('tbody').innerHTML=items.map(f=>'<tr>'+cols.map(([k])=>'<td class="'+(['active','pct'].includes(k)?cls(f[k]):'')+'">'+esc(['name','code','index'].includes(k)?f[k]:['active','pct'].includes(k)?signed(f[k]):fmt(f[k])+(k==='ratio'?'×':''))+'</td>').join('')+'</tr>').join('');
       window.ReferenceDetails.watchRows(tableHost,items);
       tableHost.querySelector('.note').hidden=items.length>0;
@@ -462,7 +468,7 @@
     ['资金与份额',[['core-flow-details','资金概览'],['fund-review','盘后资金复核'],['capital-flow','净申赎估算'],['flow-breakdown','申赎分布'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
     ['市场观察',[['market-volume','市场量能预估'],['market-bias','60 日乖离率'],['margin-changes','两融 20 日变化'],['margin-liquidity','融资余额与 GC007'],['margin-daily','每日余额与沪深简报'],['margin-annual','两融年度统计'],['futures-rank-card','期货多空持仓'],['gold-trends','国际黄金走势']]],
     ['策略研究',[['allocation-index','加仓指数估算'],['national-team-pnl','新增持仓成本与盈亏'],['data-method','策略方法与验算']]],
-    ['使用与反馈',[['install-guide','操作教程'],['feedback','原作者公众号'],['market-tools','行情早知道'],['message-board','私密留言']]]
+    ['使用与反馈',[['install-guide','操作教程'],['feedback','原作者公众号'],['market-tools','行情早知道'],['compass-link','行情资金罗盘'],['message-board','私密留言']]]
   ];
   $('nav-links').innerHTML=groups.map(([name,links])=>'<div class="nav-group"><h2>'+name+'</h2>'+links.filter(([id])=>$(id)).map(([id,label])=>'<a href="#'+id+'">'+label+'</a>').join('')+'</div>').join('');
   window.ETFPageNav.mount();

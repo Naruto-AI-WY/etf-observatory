@@ -136,10 +136,23 @@
     return {start,end,today,peers,baselineYi:yi(baseline),ratio:ratio(today.amountYuan,baseline),
       validDays:valid.length,candidateDays:peers.length,reason};
   }
+  function validCumulative(day) {
+    let previous=0;
+    for(const row of day?.data || []){
+      if(typeof row!=='string')return false;
+      const [time,,,raw]=row.trim().split(/\s+/);
+      if(!/^\d{4}$/.test(time)||!slotSet.has(Number(time.slice(0,2))*60+Number(time.slice(2))))continue;
+      const amount=num(raw);
+      if(amount===null||amount<previous)return false;
+      previous=amount;
+    }
+    return true;
+  }
   function readMonitor(D) {
     return Object.entries(monitorList).map(([key,name]) => {
       const {date,points,history,qt}=readTicker(D,key);
-      const candidates=priorDays(history,date);
+      const invalidAmounts=!history.every(validCumulative)||!validCumulative(D.minutes?.[key]?.data?.[key]?.data);
+      const candidates=invalidAmounts?[]:priorDays(history,date);
       const previousDays=candidates.map(day=>day.points);
       const earlier=previousDays.filter(map=>map.has(900));
       const priorClose=earlier.map(map=>map.get(900).amount);
@@ -158,21 +171,22 @@
       const recentEnd=date===currentDay && last>=sessionStart+15 ? last : null;
       const s=windowStats(points,earlier,completed);
       let unavailable='';
-      if(date!==currentDay || !points.size)unavailable='暂无当日分时';
+      if(invalidAmounts)unavailable='累计成交额无效，等待更新';
+      else if(date!==currentDay || !points.size)unavailable='暂无当日分时';
       else if(last===undefined || last<sessionStart)unavailable=sessionStart===780?'午后暂无已结束分钟':'暂无已结束分钟';
       else if(recentEnd===null)unavailable=(sessionStart===780?'午后':'上午')+'连续交易未满 15 分钟';
       const evidence=windowEvidence(currentDay,points,date===currentDay?candidates:priorDays(history,currentDay),recentEnd,unavailable);
       function evidenceAt(end) {
-        if(date!==currentDay || !completed.includes(end) || !hasWindow(end))return null;
+        if(invalidAmounts || date!==currentDay || !completed.includes(end) || !hasWindow(end))return null;
         return end===recentEnd?evidence:windowEvidence(currentDay,points,candidates,end,'');
       }
       const sameMinute=earlier.map(map=>map.get(last)?.amountYuan).filter(Number.isFinite);
-      return {code:key.slice(2),name,date,price,change:price>0&&previousClose>0?(price/previousClose-1)*100:null,
+      return {code:key.slice(2),name,date,price,stamp:hasQt?qt[30]:'',distributionAmount:!invalidAmounts&&quoteAmount!==null&&quoteAmount>=0?quoteAmount/1e8:null,change:price>0&&previousClose>0?(price/previousClose-1)*100:null,
         amount,yesterday:previousDays[0]?.get(900)?.amount,average:mean(priorClose),ratio:ratio(points.get(last)?.amountYuan,mean(sameMinute)),ratioDays:sameMinute.length,
         recentRatio:evidence.ratio,recentAmount:evidence.today.amountYi,recentDays:evidence.today.included?evidence.validDays:null,recentEnd,
         windowEvidence:evidence,evidenceAt,episodes:date===currentDay?s.episodes:[],
         best:s.best,bestTime:s.bestTime,duration:s.longest,time:quoteTime,
-        baselineDays:earlier.length,completedMinute:last,status:minute===undefined?'暂无行情':earlier.length<4?'基线 '+earlier.length+'/4 日':last===900?'已收盘':'分时快照'};
+        baselineDays:earlier.length,completedMinute:last,status:invalidAmounts?'累计成交额异常':minute===undefined?'暂无行情':earlier.length<4?'基线 '+earlier.length+'/4 日':last===900?'已收盘':'分时快照'};
     });
   }
 
@@ -370,6 +384,7 @@
       '<details class="mv-help"><summary>监控指标与计算口径</summary><p>同刻倍数比较当日累计成交额与历史同一时刻的均值。近 15 分钟倍数比较最新已结束的 15 分钟实际成交额与历史同一时段的均值。表中同时列出该段成交额、起止时刻和有效基线天数。当日成交额取最新报价。</p>'+
       '<p>基线从最近四个交易日中选取有收盘记录和所需时点的日期。窗口成交额用终点累计额减去起点累计额，午休前后分别计算。每个交易时段满 15 分钟后开始显示；端点缺失、累计额回退或历史均额为零时，相应指标显示为破折号。</p>'+
       '<p>最强15分钟标出当日成交倍数最高的窗口。最长放量按连续命中的分钟时点数计算，首尾均计入。午休、缺少可比数据或低于 2 倍都会分段。</p></details></div>';
+    const distribution=window.ETFDistributions.marketPanel(host.querySelector('.mv-monitor'),'monitor-turnover-distribution','监控池成交额分布');
     const status=host.querySelector('[role=status]');
     const tradeDate=()=>data['live-turnover']?.date||data.dashboard?.trade_date||rows.map(r=>r.date).sort().at(-1)||'';
     const showStatus=(suffix='')=>{status.textContent=prettyDate(tradeDate())+' · '+(options.refresh?(paused?'已暂停':'每15秒刷新'):'本地行情快照')+(suffix?' · '+suffix:'');};
@@ -462,6 +477,9 @@
         if(proof.contains(document.activeElement))logToggle.focus({preventScroll:true});
         proofCode='';peakMinute=null;peakDate='';
       }
+      const eligible=rows.filter(r=>r.stamp&&Number.isFinite(r.distributionAmount)&&window.ETFDistributions.fresh(r.stamp,Date.now()));
+      const newest=eligible.map(r=>r.date).sort().at(-1);
+      distribution(rows.map(r=>({name:r.name,code:r.code,value:r.date===newest&&eligible.includes(r)?r.distributionAmount:null})),['成交额'],fmt,esc);
       const hits=rows.filter(isHot);
       const ordered=(filter.checked?hits:[...rows]).sort((a,b)=>{
         const av=a[sort],bv=b[sort];

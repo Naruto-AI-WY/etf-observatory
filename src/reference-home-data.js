@@ -76,13 +76,13 @@
         lastAmount = row.amount;
       }
     }
-    if (!entries.length || loaded!==entries.length) return {points:[],loaded};
+    if (!loaded) return {points:[],loaded};
     const accumulated = [];
     let amount = 0, net = 0;
     for (const time of [...changes.keys()].sort()) {
       const change = changes.get(time);
       amount += change.amount; net += change.net;
-      accumulated.push({time,amount,net,minuteAmount:change.validMinutes===entries.length?change.amount:null});
+      accumulated.push({time,amount,net,minuteAmount:change.validMinutes===loaded?change.amount:null});
     }
     // The reference calibrates the intraday estimates to the latest active-flow
     // observation. The last minute can still be forming when that quote arrives.

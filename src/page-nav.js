@@ -48,6 +48,36 @@
     toggle.onpointerleave=()=>{if(!dragging)end();};
     toggle.onclick=e=>{if(ignoreClick&&e.detail){ignoreClick=false;return;}dialog.showModal();};
     window.addEventListener('resize',()=>{if(toggle.style.left)place(toggle.offsetLeft,toggle.offsetTop);});
+    const cards=new Map(),closed=read('closed')||{};
+    for(const card of document.querySelectorAll('section.card[id]')){
+      const heading=card.querySelector('h2,h3');
+      if(!heading)continue;
+      const button=document.createElement('button'),label=heading.textContent.trim();
+      button.type='button';button.className='column-toggle';
+      button.setAttribute('aria-controls',[...card.children].map((node,i)=>node.id||(node.id='part-'+card.id+'-'+i)).join(' '));
+      card.append(button);
+      function expand(open){
+        card.classList.toggle('column-closed',!open);
+        button.textContent=open?'收起栏目':'展开 · '+label;
+        button.setAttribute('aria-label',(open?'收起':'展开')+label);
+        button.setAttribute('aria-expanded',String(open));
+        closed[card.id]=!open;
+      }
+      expand(!closed[card.id]);cards.set(card,expand);
+      button.onclick=()=>{expand(card.classList.contains('column-closed'));save('closed',closed);};
+    }
+    for(const [open,label] of [[false,'收起所有栏目'],[true,'展开所有栏目']]){
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      compact.after(button);button.onclick=()=>{cards.forEach(fn=>fn(open));save('closed',closed);};
+    }
+    function reveal(hash){
+      if(!hash)return;
+      let id;try{id=decodeURIComponent(hash.slice(1));}catch{return;}
+      const target=document.getElementById(id),card=target?.closest('section.card');
+      if(cards.has(card)&&card.classList.contains('column-closed')){cards.get(card)(true);save('closed',closed);}
+    }
+    document.addEventListener('click',event=>{const link=event.target.closest('a[href^="#"]');if(link)reveal(link.hash);},true);
+    window.addEventListener('hashchange',()=>reveal(location.hash));reveal(location.hash);
     const resources=[
       ['market-bias','了解乖离率指标','https://qhweb.eastmoney.com/videos/10/1889158.html'],
       ['margin-changes','了解融资融券','https://star.sse.com.cn/services/tradingservice/margin/home/'],
