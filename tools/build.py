@@ -36,7 +36,7 @@ def build():
     html = html.replace("/* STYLES */", combined(["style.css", "minutes.css", "reference-margin.css", "reference-home.css", "community.css"]))
     html = html.replace("/* CODE */", combined(["strategy.js", "minutes.js", "charts.js", "extras.js", "public-feed.js", "session-banner.js",
                                                "turnover-analysis.js", "fund-review.js", "reference-home-data.js",
-                                               "reference-home.js", "reference-margin.js", "reference-gold.js",
+                                               "reference-home.js", "reference-margin.js", "reference-gold.js", "liquidity.js", "distributions.js",
                                                "reference-bias.js", "reference-futures.js", "reference-share-detail.js",
                                                "reference-group.js", "reference-details.js", "daily-shares.js", "community.js", "page-nav.js", "app.js"]))
     html = html.replace("/* DATA */", payload.replace("<", "\\u003c"))

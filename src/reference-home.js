@@ -57,7 +57,9 @@
       '<section class="rh-wrap rh-distribution" id="turnover-pie"><h3>重点池成交额构成</h3><p data-rh="group-stamp"></p><div class="rh-distribution-body"><div class="rh-group-ring" aria-hidden="true" data-rh="group-ring"><b data-rh="group-total"></b></div><div class="rh-group-list" data-rh="groups"></div></div></section>';
   }
   function renderGroups(state,model) {
-    const el=state.el, groups=model.turnoverGroups || [];
+    const el=state.el, all=model.turnoverGroups || [];
+    const rest=all.slice(8);
+    const groups=all.length<=9?all:[...all.slice(0,8),{name:'其他',amount:rest.reduce((n,g)=>n+g.amount,0),funds:rest.flatMap(g=>g.funds).sort((a,b)=>b.amount-a.amount)}];
     el['group-stamp'].textContent=date(model.date)+' '+(model.time || '')+' · '+(model.coverage || 0)+'/'+(model.poolCount || 0)+' 只 ETF 有报价';
     const signature=JSON.stringify(groups);
     if (state.groupSignature===signature) return;
@@ -92,6 +94,9 @@
   }
   function setup(host) {
     host.innerHTML = markup();
+    const notes=host.querySelector('.rh-notes');
+    notes.before(host.querySelector('.rh-distribution'));
+    host.querySelector('.rh-reference').append(notes);
     const el = Object.fromEntries([...host.querySelectorAll('[data-rh]')].map(n => [n.dataset.rh,n]));
     const state = {el, model:null, points:[], pinned:null};
     function select(index) {
@@ -122,16 +127,16 @@
   function plot(state) {
     const {points,el} = state;
     const w = 1000, h = 58;
-    const bound = Math.max(1,...points.filter(p=>finite(p.netPct)).map(p=>Math.abs(p.netPct)));
+    const bound = Math.max(1,...points.filter(p=>finite(p.minuteAmount)).map(p=>p.minuteAmount));
     let curve = '', previousValid = false;
     for (let i = 0; i < points.length; i++) {
-      const value = points[i].netPct;
+      const value = points[i].minuteAmount;
       if (!finite(value)) {previousValid = false;continue;}
       const x = points.length === 1 ? w : i / (points.length - 1) * w;
-      curve += (previousValid ? 'L' : 'M') + x.toFixed(2) + ' ' + (h/2 - value/bound*(h/2-3)).toFixed(2);
+      curve += (previousValid ? 'L' : 'M') + x.toFixed(2) + ' ' + (h-2 - value/bound*(h-5)).toFixed(2);
       previousValid = true;
     }
-    el.spark.innerHTML = '<svg viewBox="0 0 1000 58" preserveAspectRatio="none" focusable="false"><path class="rh-zero" d="M0 29H1000"/><path class="rh-line" d="' + curve + '"/></svg><i></i>';
+    el.spark.innerHTML = '<svg viewBox="0 0 1000 58" preserveAspectRatio="none" focusable="false"><path class="rh-zero" d="M0 56H1000"/><path class="rh-line" d="' + curve + '"/></svg><i></i>';
     el.start.textContent = time(points[0]?.time);
     el.end.textContent = points.length ? time(points.at(-1).time) + ' 最新' : '—';
     el.range.max = String(Math.max(0,points.length - 1));
@@ -174,7 +179,7 @@
     text('basis',p.method ? observed + ' · ' + p.method : '暂无估算依据');
     const coverage = historical ? (p.coverage ?? model.replayCoverage) : model.coverage;
     text('coverage',finite(coverage) && finite(model.poolCount) ? (historical ? '回放分时 ' : '核心报价 ') + coverage + '/' + model.poolCount + ' 只' : '');
-    text('replay-stat',finite(p.net) ? observed + ' 净方向 ' + money(p.net,2,true) + ' · ' + percent(p.netPct,2,true) : '');
+    text('replay-stat',finite(p.net) ? observed + ' 分钟成交 '+money(p.minuteAmount)+' · 净方向 ' + money(p.net,2,true) + ' · ' + percent(p.netPct,2,true) : '');
     el['replay-stat'].dataset.sign = signClass(p.net);
     text('selected',observed);text('index-pct',percent(p.indexPct,2,true));el['index-pct'].dataset.sign = signClass(p.indexPct);
     text('index-price',finite(p.indexPrice) ? digits(p.indexPrice) + ' · ' + time(p.indexTime || p.time) : '暂无对应点位');
@@ -210,7 +215,7 @@
     el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
     const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount
       ? '分时覆盖 ' + model.replayCoverage + '/' + model.poolCount + ' 只。' : '';
-    el.hint.textContent = replayScope + (state.points.length > 1 ? '拖动查看盘中变化。历史分钟按涨跌估算买卖，最新时点取盘口估算。' : '等待盘中分钟数据，已收到的最新估算显示在上方。');
+    el.hint.textContent = replayScope + (state.points.length > 1 ? '曲线显示每分钟成交额。拖动查看同刻成交和估算净方向。' : '等待盘中分钟数据，已收到的最新估算显示在上方。');
     plot(state);drawSelection(state);
     const latest = state.points.at(-1) || {}, summary = model.summary || {}, vol = model.volume || {};
     el['metric-ratio'].textContent = quantity(summary.ratio,'×');

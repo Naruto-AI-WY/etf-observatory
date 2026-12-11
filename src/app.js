@@ -426,6 +426,7 @@
   function ancillary(){
     window.ReferenceBias.render(viewHelpers);
     window.ReferenceMargin.render(viewHelpers);
+    window.ETFLiquidity.render(viewHelpers);
     window.ReferenceFutures.render(viewHelpers);
     window.ReferenceGold.render(viewHelpers);
   }
@@ -443,7 +444,7 @@
     $('method-list').innerHTML='<div class="method-grid">'+D.methods.map(m=>'<details class="method"><summary>'+esc(m.title)+'</summary><p><code>'+esc(m.formula)+'</code></p><p>'+esc(m.description)+'</p><p class="fine">'+evidence(m.source)+'</p></details>').join('')+'</div><p class="note">数据按各模块交易日展示。成交量、买卖方向、基金份额对应不同的市场行为。以上均为观察指标，无法识别持有人账户或验证实际下单主体。</p>';
   }
   const viewHelpers={D,section,chart,series,table,metric,fmt,signed,date,esc,$,opt};
-  shares();ledger();flow();marketVolume();watchlist();ancillary();methods();
+  shares();ledger();flow();window.ETFDistributions.render(viewHelpers);marketVolume();watchlist();ancillary();methods();
   window.ETFCommunity?.mount(D);
   document.querySelectorAll('[data-dialog]').forEach(opener=>{
     opener.onclick=()=>$(opener.dataset.dialog).showModal();
@@ -458,8 +459,8 @@
   const nav=$('jump-nav'),toggle=$('nav-toggle');
   const groups=[
     ['盘中行情',[['home','首页 · 重点池资金判断'],['etf-turnover','成交走势'],['etf-monitor','实时监控'],['etf-watchlist','重点基金行情']]],
-    ['资金与份额',[['core-flow-details','资金概览'],['fund-review','盘后资金复核'],['capital-flow','净申赎估算'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
-    ['市场观察',[['market-volume','市场量能预估'],['market-bias','60 日乖离率'],['margin-changes','两融 20 日变化'],['margin-daily','每日余额与沪深简报'],['margin-annual','两融年度统计'],['futures-rank-card','期货多空持仓'],['gold-trends','国际黄金走势']]],
+    ['资金与份额',[['core-flow-details','资金概览'],['fund-review','盘后资金复核'],['capital-flow','净申赎估算'],['flow-breakdown','申赎分布'],['share-trends','份额与指数对照'],['index-shares-card','指数分组份额'],['pool-period','年度与月末份额'],['share-statistics','申赎与成交统计'],['recovery-preview','年内累计净申赎'],['group-recovery','分组份额与市值恢复']]],
+    ['市场观察',[['market-volume','市场量能预估'],['market-bias','60 日乖离率'],['margin-changes','两融 20 日变化'],['margin-liquidity','融资余额与 GC007'],['margin-daily','每日余额与沪深简报'],['margin-annual','两融年度统计'],['futures-rank-card','期货多空持仓'],['gold-trends','国际黄金走势']]],
     ['策略研究',[['allocation-index','加仓指数估算'],['national-team-pnl','新增持仓成本与盈亏'],['data-method','策略方法与验算']]],
     ['使用与反馈',[['install-guide','操作教程'],['feedback','原作者公众号'],['market-tools','行情早知道'],['message-board','私密留言']]]
   ];

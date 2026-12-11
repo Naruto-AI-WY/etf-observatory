@@ -62,11 +62,13 @@
       const rows = usableRows(entry);
       if (!rows.length) continue;
       loaded++;
-      let lastPrice = value(entry.qt?.[ticker]?.[4]), lastAmount = 0;
+      let lastPrice = value(entry.qt?.[ticker]?.[4]), lastAmount = 0, previousTime = null;
       for (const row of rows) {
         const delta = (row.amount-lastAmount)/1e8;
         const direction = lastPrice>0 ? Math.sign(row.price-lastPrice) : 0;
-        const change = changes.get(row.time) || {amount:0,net:0};
+        const change = changes.get(row.time) || {amount:0,net:0,validMinutes:0};
+        if (previousTime===null ? row.time==='09:30' : offset(row.time)-offset(previousTime)===1) change.validMinutes++;
+        previousTime=row.time;
         change.amount += delta;
         change.net += direction * delta;
         changes.set(row.time,change);
@@ -80,7 +82,7 @@
     for (const time of [...changes.keys()].sort()) {
       const change = changes.get(time);
       amount += change.amount; net += change.net;
-      accumulated.push({time,amount,net});
+      accumulated.push({time,amount,net,minuteAmount:change.validMinutes===entries.length?change.amount:null});
     }
     // The reference calibrates the intraday estimates to the latest active-flow
     // observation. The last minute can still be forming when that quote arrives.
@@ -92,10 +94,11 @@
     const points = accumulated.filter(row => row.amount>0 && offset(row.time)<offset(latest.time)).map(row => {
       const gross = row.amount*scale;
       const adjusted = Math.max(-gross,Math.min(gross,row.net*scale + correction*row.amount/amount));
-      return {time:row.time,amount:rounded(gross),net:rounded(adjusted),buy:rounded((gross+adjusted)/2),
+      return {time:row.time,minuteAmount:row.minuteAmount,amount:rounded(gross),net:rounded(adjusted),buy:rounded((gross+adjusted)/2),
         sell:rounded((gross-adjusted)/2),method:'分钟涨跌推算，按最新内外盘校准'};
     });
-    return {points,loaded};
+    const liveMinute=accumulated.find(row=>row.time===latest.time.slice(0,5));
+    return {points,loaded,latestMinute:liveMinute?.minuteAmount??null};
   }
   function volumeModel(record) {
     if (!record) return {};
@@ -165,7 +168,7 @@
     data.replayCoverage = history.loaded;
     const index = record('sh000001');
     const indexRows = usableRows(index), prev = value(index?.qt?.sh000001?.[4]);
-    const latestPoint = {...latest,time:sessionTime(latest.time.slice(0,5)),method:'实时内外盘估算',live:true};
+    const latestPoint = {...latest,minuteAmount:history.latestMinute??null,time:sessionTime(latest.time.slice(0,5)),method:'实时内外盘估算',live:true};
     data.points = [...history.points,latestPoint].map(point=>{
       // The source chart shares one trading-time coordinate for 11:30 and 13:00.
       const level = indexRows.findLast(row=>offset(row.time)<=offset(point.time));

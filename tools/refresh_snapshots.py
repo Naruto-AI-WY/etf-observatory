@@ -105,6 +105,8 @@ def base_resources():
         ("flow-overview", api("flow-overview"), ["as_of_date", "etfs", "metrics"]),
         ("market-volume", api("market-volume"), ["date", "points", "markets"]),
         ("market-history", api("market-history"), ["bias", "margin", "exchanges"]),
+        ("margin-liquidity", api("margin-liquidity"), ["margin"]),
+        ("tips-rate", api("tips-rate"), ["points"]),
         ("shanghai-index", api("shanghai-index"), ["rows"]),
         ("futures-20", api("futures-position-rank", days=20), ["as_of", "index", "bond"]),
         ("shares-创业板指", api("index-shares", group="创业板指"), ["groups", "group", "etfs", "points"]),
@@ -135,6 +137,37 @@ def shares_job(group, code=None):
     return "funds/" + code, api("index-shares", group=group, codes=code), ["selected_codes", "points", "rep_code"]
 
 
+def disclosure_pair(stats, known):
+    rows = sorted(stats["rows"], key=lambda r: r["date"], reverse=True)
+    coverage = stats.get("coverage") or {}
+
+    def eligible(row):
+        return (row["coverage_count"] == row["basket_count"] > 0 and not row.get("fallback_count")
+                and all(isinstance(row.get(k), (float, int)) for k in ("buy_amount_yi", "sell_amount_yi"))
+                and (coverage.get("date") != row["date"] or
+                     (coverage.get("covered") == coverage.get("basket") and not coverage.get("fallback"))))
+
+    def detail(day):
+        if known["date"] == day:
+            return known
+        return read_resource((day, api("flow-detail", date=day, v=3), ["date", "items"]))[1]
+
+    for i, row in enumerate(rows):
+        if not eligible(row):
+            continue
+        current = detail(row["date"])
+        if (current["date"] != row["date"] or current["core_count"] != current["basket_count"]
+                or len(current["items"]) != current["basket_count"] or current.get("fallback_count")
+                or any(item.get("delta_yi") is None for item in current["items"])
+                or any(current.get(side+"_amount_coverage") != current.get(side+"_count") for side in ("buy","sell"))):
+            continue
+        prior = rows[i+1] if i+1 < len(rows) else None
+        previous = detail(prior["date"]) if prior and eligible(prior) else None
+        return {"current": current, "previous": previous if previous and previous["date"] == prior["date"] else None,
+                "latest_date": rows[0]["date"]}
+    return {"current": None, "previous": None, "latest_date": rows[0]["date"] if rows else None}
+
+
 def collect():
     with ThreadPoolExecutor(max_workers=4) as executor:
         records = dict(executor.map(read_resource, base_resources()))
@@ -162,6 +195,7 @@ def collect():
             raise ValueError("份额数据日期无效")
         jobs.append((f"flow-detail-{last}", api("flow-detail", date=last, v=3), ["date", "items"]))
         records.update(executor.map(read_resource, jobs))
+        records["flow-comparison"] = disclosure_pair(records["pool-stats-20"], records["flow-detail-"+last])
         fund_requests = [shares_job(g, f["code"]) for g in groups for f in records["shares-" + g]["etfs"]]
         records.update(executor.map(read_resource, fund_requests))
 

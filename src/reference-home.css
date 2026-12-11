@@ -217,3 +217,27 @@
 .rh-session-recap {margin-top:.6rem;padding-top:.45rem;border-top:1px solid #53758b;font-size:.76rem}
 .rh-session-recap dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:.35rem 0 0}
 .rh-session-recap dt {color:#c5d9e5}.rh-session-recap dd {margin:0;font-weight:650}
+
+.rh-insights:has(.rh-distribution){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.rh-insights .rh-distribution{width:100%;min-width:0;margin:0;background:#173753;border-color:#416d96;color:#f1f6fa;padding:clamp(12px,1.1vw,20px)}
+.rh-insights .rh-distribution>p,.rh-insights .rh-group-list details p{color:#c8d9e6}
+.rh-insights .rh-distribution-body{gap:12px;flex-wrap:wrap}
+.rh-insights .rh-group-ring{width:clamp(86px,7vw,135px)}
+.rh-insights .rh-group-ring b{background:#173753;color:#fff}
+.rh-insights .rh-group-list{grid-template-columns:minmax(0,1fr);min-width:min(170px,100%)}
+.rh-insights .rh-group-list summary{border-color:#3c5568;color:white}
+.rh-insights .rh-structure-body{flex-wrap:wrap}
+@media(max-width:900px){.rh-insights:has(.rh-distribution){grid-template-columns:minmax(0,1fr)}}
+.fd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-block:16px}
+.fd-grid article{padding:16px;border:1px solid #cfdde3;border-radius:12px;min-width:0}
+.fd-grid .fd-ring{width:132px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;margin:14px auto}
+.fd-ring b{display:grid;align-content:center;text-align:center;width:65%;height:65%;border-radius:50%;background:white;color:#274953}
+.fd-ring small{font-weight:normal}
+.fd-ring{position:relative}.fd-ring svg{position:absolute;inset:0;width:100%;height:100%}.fd-ring b{pointer-events:none}.fd-ring circle[data-hint]{pointer-events:visibleStroke}.fd-ring circle[data-hint]:focus{outline:none;stroke-width:23}.fd-hint{display:block;min-height:1.5em;text-align:center;font-size:.85rem;color:#425d68}
+.fd-grid table{width:100%;min-width:0;border-collapse:collapse}
+.fd-grid td,.fd-grid th{padding:5px;text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
+.fd-grid td:first-child,.fd-grid th:first-child{text-align:left}
+.fd-grid td i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%}
+.fd-grid td small{color:#52666b}
+#flow-breakdown [hidden]{display:none}
+@media(max-width:650px){.fd-grid{grid-template-columns:minmax(0,1fr)}}
