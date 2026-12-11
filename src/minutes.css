@@ -35,6 +35,7 @@
 .mv-legend i {width:9px;height:9px;background:#7797b8;border-radius:1px}
 .mv-legend span:nth-child(2) i,.mv-legend span:nth-child(3) i {width:17px;height:3px;background:#b46619;border-radius:2px}
 .mv-legend span:nth-child(3) i {background:#08706c}
+.mv-legend span:nth-child(4) i {width:19px;height:0;background:transparent;border-top:3px dashed #696b9b}
 .mv-plot {display:block;width:100%;height:260px;touch-action:pan-y;overflow:visible;cursor:crosshair}
 .mv-plot text {font-family:inherit;font-size:11px}
 .mv-point-label text {paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
@@ -180,7 +181,7 @@
   .mv-legend span:nth-child(2) i,.mv-legend span:nth-child(3) i {width:12px}
   .mv-plot text {font-size:10px}
   .mv-detail {padding:9px 10px}
-  .mv-values {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .mv-values {display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:6px}
   .mv-values>div {display:flex;flex-direction:column;gap:2px}
   .mv-values span,.mv-values b {font-size:.72rem}
   .mv-help summary,.mv-members summary {min-height:42px}

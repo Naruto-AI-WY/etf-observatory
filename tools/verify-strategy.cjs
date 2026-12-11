@@ -74,10 +74,17 @@ compare('核心篮子净申赎合计', '逐只基金净申赎估算求和', 'flo
 for (const side of ['today', 'previous']) {
   const times = turnover.aggregate[side];
   const samples = times.map(point => {
-    const individual = turnover.items.map(fund => fund[side].find(row => row.time === point.time)?.amount_yi);
+    const individual = turnover.items.filter(fund=>turnover.default_codes.includes(fund.code)).map(fund => {
+      const rows = fund[side];
+      const exact = rows.find(row => row.time === point.time);
+      if (exact || side !== 'today' || point.time !== turnover.time) return exact?.amount_yi;
+      const prior = rows.filter(row=>row.time < point.time).at(-1);
+      const minute = time=>Number(time.slice(0,2))*60+Number(time.slice(3));
+      return prior && minute(point.time)-minute(prior.time)<=5 ? prior.amount_yi : undefined;
+    });
     return [point.time, individual.every(Number.isFinite) ? individual.reduce((a, b) => a + b, 0) : null, point.amount_yi];
   });
-  compare('两日五分钟合计曲线 · ' + (side === 'today' ? '当日' : '前日'), 'live-turnover.items 中同刻各只基金各自成交额',
+  compare('两日五分钟合计曲线 · ' + (side === 'today' ? '当日' : '前日'), '公开篮子逐只累计额，最新一档允许沿用五分钟内的最近报价并与已发布总额核对',
     'live-turnover.aggregate.' + side, '亿元', 0.00001, samples);
 }
 const comparison = engine.turnoverAt(turnover.aggregate.today, turnover.aggregate.previous);

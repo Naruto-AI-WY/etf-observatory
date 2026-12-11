@@ -127,6 +127,18 @@
     if (meta.state==='cached' || meta.stale) data.sourceLabel+=' · 行情缓存';
     const items = new Map(flow.items.filter(row=>row.date===date).map(row=>[row.code,row]));
     const rows = funds.map(fund=>items.get(fund.code)).filter(Boolean);
+    const groups = new Map();
+    for (const fund of funds) {
+      const amount = value(items.get(fund.code)?.amount_yi);
+      if (!(amount > 0)) continue;
+      const name = fund.index || '未分类';
+      if (!groups.has(name)) groups.set(name,{name,amount:0,funds:[]});
+      const group = groups.get(name);
+      group.amount += amount;
+      group.funds.push({code:fund.code,name:fund.name,amount});
+    }
+    data.turnoverGroups = [...groups.values()].sort((a,b)=>b.amount-a.amount);
+    for (const group of data.turnoverGroups) group.funds.sort((a,b)=>b.amount-a.amount);
     data.coverage = rows.length;
     let weights = 0, weightedChange = 0;
     const allWeighted = rows.length>0 && rows.length===funds.length && rows.every(row=>value(row.mktcap_yi)!==null && value(row.pct)!==null);

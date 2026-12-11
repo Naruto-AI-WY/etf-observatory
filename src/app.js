@@ -215,7 +215,8 @@
       body+='<div class="tablewrap" role="region" aria-label="逐只成交额贡献，单位为亿元" tabindex="0"><table><thead><tr><th>基金 / 代码</th><th>差值（亿元）</th><th>当日累计</th><th>上日同刻</th></tr></thead><tbody>';
       for(const f of point.details){
         const name=selection.value==='aggregate'?'<button type="button" class="inspect-fund" data-fund="'+esc(f.code)+'" aria-label="查看'+esc(f.name)+' '+esc(f.code)+'走势">'+esc(f.name)+'</button>':esc(f.name);
-        body+='<tr>'+td(name+'<small>'+esc(f.code)+'</small>')+td(signed(f.delta,3),cls(f.delta))+td(fmt(f.today,3))+td(fmt(f.prior,3))+'</tr>';
+        const observed=f.asOf?'<small>最近报价 '+esc(f.asOf)+'</small>':'';
+        body+='<tr>'+td(name+'<small>'+esc(f.code)+'</small>')+td(signed(f.delta,3),cls(f.delta))+td(fmt(f.today,3)+observed)+td(fmt(f.prior,3))+'</tr>';
       }
       body+='</tbody></table></div><p class="note">'+(point.complete?'按差值绝对值排序，合计使用逐只金额的原始精度。':'表中仅列出同一分钟数据齐全的基金。')+'</p>';
     }
@@ -375,7 +376,7 @@
   function mode(minute){
     $('compare-body').hidden=minute;$('minute-body').hidden=!minute;$('turnover-picker').hidden=minute;$('turn-source-wrap').hidden=minute;
     $('compare-tab').setAttribute('aria-pressed',String(!minute));$('minute-tab').setAttribute('aria-pressed',String(minute));
-    $('turnover-desc').textContent=minute?'对照每分钟成交额与上证指数，查看放量发生的时点。':'点选曲线时点，查看两日累计成交额和逐只差值。';
+    $('turnover-desc').textContent=minute?'选中一个交易分钟，查看两日同期累计成交额、当分钟成交额和上证指数。':'点选曲线时点，查看两日累计成交额和逐只差值。';
     if(minute&&!minuteMounted){window.MinuteViews.renderMinutePanel($('minute-body'),D,liveOptions);minuteMounted=true;}
     setTurnoverDate();
   }

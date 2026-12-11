@@ -36,6 +36,24 @@ window.ETFTurnoverAnalysis = (() => {
     const times = all ? pointsByTime(turnover.aggregate?.today) : funds[0]?.today;
     const latestTime = [...(times?.keys() || [])].sort().at(-1)
       || funds.flatMap(fund => [...fund.today.keys()]).sort().at(-1);
+    // A published five-minute total can arrive before some of its constituents.
+    // Accept the trailing marks only when they reproduce that exact published total.
+    const carried = new Map();
+    if (all && times?.has(latestTime)) {
+      const basket = funds.filter(f => turnover.default_codes.includes(f.code));
+      const marks = basket.map(f => [...f.today].filter(([t]) => t <= latestTime).at(-1));
+      const minute = t => Number(t.slice(0,2))*60 + Number(t.slice(3));
+      if (basket.length === turnover.default_codes.length && marks.some(m => m && m[0] !== latestTime) &&
+          marks.every(m => m && minute(latestTime)-minute(m[0]) <= 5) &&
+          Math.abs(marks.reduce((acc,m) => acc+m[1],0)-times.get(latestTime)) <= 0.00001) {
+        basket.forEach((fund,i) => {
+          const [time,amount] = marks[i];
+          if (time === latestTime) return;
+          carried.set(fund.code,time);
+          fund.today.set(latestTime,amount);
+        });
+      }
+    }
     const included = [], missing = [];
     for (const fund of funds) {
       let reason;
@@ -62,7 +80,8 @@ window.ETFTurnoverAnalysis = (() => {
           const side = current === undefined ? (previous === undefined ? '两日' : '当日') : '上日';
           gaps.push({code:fund.code, name:fund.name, reason:side+'缺少该分钟成交'});
         } else {
-          details.push({code:fund.code, name:fund.name, today:current, prior:previous, delta:current-previous});
+          details.push({code:fund.code, name:fund.name, today:current, prior:previous, delta:current-previous,
+            asOf:time === latestTime ? carried.get(fund.code) : undefined});
         }
       }
       details.sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta) || a.code.localeCompare(b.code));

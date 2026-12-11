@@ -53,7 +53,42 @@
       '<div class="rh-axis"><span data-rh="start">—</span><span data-rh="end">—</span></div></div><strong class="rh-selected-time" data-rh="selected">—</strong>' +
       '<div class="rh-index"><small>上证指数涨跌</small><b data-rh="index-pct">—</b><span data-rh="index-price">—</span></div><button type="button" data-rh="latest" disabled>已跟随最新</button></div></section></div></div>' +
       '<div class="rh-wrap rh-metrics" aria-label="重点指标">' + statCard('成交额 / 20 日基线','ratio','↗') +
-      statCard('重点池成交额','amount','◫') + statCard('规模加权涨跌','weighted','⌁') + statCard('主动买卖估算','active','⇄') + statCard('市场量能（预测）','volume','量',true) + '</div>';
+      statCard('重点池成交额','amount','◫') + statCard('规模加权涨跌','weighted','⌁') + statCard('主动买卖估算','active','⇄') + statCard('市场量能（预测）','volume','量',true) + '</div>' +
+      '<section class="rh-wrap rh-distribution" id="turnover-pie"><h3>重点池成交额构成</h3><p data-rh="group-stamp"></p><div class="rh-distribution-body"><div class="rh-group-ring" aria-hidden="true" data-rh="group-ring"><b data-rh="group-total"></b></div><div class="rh-group-list" data-rh="groups"></div></div></section>';
+  }
+  function renderGroups(state,model) {
+    const el=state.el, groups=model.turnoverGroups || [];
+    el['group-stamp'].textContent=date(model.date)+' '+(model.time || '')+' · '+(model.coverage || 0)+'/'+(model.poolCount || 0)+' 只 ETF 有报价';
+    const signature=JSON.stringify(groups);
+    if (state.groupSignature===signature) return;
+    state.groupSignature=signature;
+    const total=groups.reduce((sum,g)=>sum+g.amount,0);
+    el['group-total'].textContent=total>0?money(total,2):'暂无成交';
+    const list=el.groups;
+    const opened=new Set([...list.querySelectorAll('details[open]')].map(d=>d.dataset.group));
+    const focused=list.contains(document.activeElement)?document.activeElement.closest('details')?.dataset.group:null;
+    const colors=['#146e71','#447caf','#7967a0','#ad7247','#458958','#a64e70','#637899','#96711d','#42656c','#84638b','#647333','#795d54'];
+    let offset=0;
+    const stops=[];
+    list.replaceChildren();
+    for(const [i,group] of groups.entries()){
+      const pct=100*group.amount/total,color=colors[i%colors.length];
+      stops.push(color+' '+offset+'% '+(offset+pct)+'%');offset+=pct;
+      const detail=document.createElement('details'),summary=document.createElement('summary');
+      detail.dataset.group=group.name;detail.open=opened.has(group.name);
+      const title=document.createElement('span'),metric=document.createElement('b');
+      title.textContent=group.name;title.style.setProperty('--group-color',color);
+      metric.textContent=money(group.amount,2)+' · '+percent(pct,1);
+      summary.append(title,metric);detail.append(summary);
+      for(const fund of group.funds){
+        const row=document.createElement('p');
+        row.textContent=fund.name+'（'+fund.code+'） · '+money(fund.amount,2);
+        detail.append(row);
+      }
+      list.append(detail);
+      if(group.name===focused)summary.focus({preventScroll:true});
+    }
+    el['group-ring'].style.background=stops.length?'conic-gradient('+stops.join(',')+')':'#dae3e5';
   }
   function setup(host) {
     host.innerHTML = markup();
@@ -169,6 +204,7 @@
       header.title=[model.sourceLabel,date(model.date),model.time].filter(Boolean).join(' ');
     }
     el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate);
+    renderGroups(state,model);
     el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
     const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount
       ? '分时覆盖 ' + model.replayCoverage + '/' + model.poolCount + ' 只。' : '';

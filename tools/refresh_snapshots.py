@@ -146,13 +146,14 @@ def collect():
             raise ValueError("实时成交与主动买卖的交易日期不一致，或披露快照日期超前")
         if len(turn["items"]) == 0 or not turn["aggregate"].get("today") or not turn["aggregate"].get("previous"):
             raise ValueError("两日累计成交曲线不完整")
-        tickers = sorted(set(MONITOR) | {"sh000001"} | {r["tcode"] for r in turn["items"]})
+        etfs = sorted(set(MONITOR) | {r["tcode"] for r in turn["items"]})
+        tickers = [*etfs, "sh000001"]
         if any(not SYMBOL.fullmatch(t) for t in tickers):
             raise ValueError("分时行情标的代码无效")
         jobs = []
         for ticker in tickers:
             jobs.append((f"minutes/{ticker}", f"{QUOTE}/minute/query?code={ticker}", ["data"]))
-        for ticker in MONITOR:
+        for ticker in etfs:
             jobs.append((f"days/{ticker}", f"{HISTORY}/day/query?code={ticker}", ["data"]))
         groups = [r["index_name"] for r in records["shares-创业板指"]["groups"]]
         jobs.extend(shares_job(g) for g in groups if g != "创业板指")
@@ -172,7 +173,7 @@ def collect():
         entry = records["minutes/" + ticker]["data"][ticker]
         if entry["data"]["date"] != current or not entry["data"].get("data"):
             raise ValueError(f"{ticker} 的分时数据缺失或日期不匹配")
-    for ticker in MONITOR:
+    for ticker in etfs:
         history = records["days/" + ticker]["data"][ticker]["data"]
         if not any(r["date"] < current and r["data"] for r in history):
             raise ValueError(f"{ticker} 缺少往日分钟历史")

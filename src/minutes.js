@@ -45,6 +45,10 @@
     const series = [...members].map(([key,name]) => ({key,name,...readTicker(D,key)}));
     const date = String(turnover.date || D.dashboard?.trade_date || series.map(s=>s.date).sort().at(-1) || '');
     const valid = series.filter(s=>s.date===date && s.points.size);
+    const priorDates = valid.flatMap(s => s.history.filter(day =>
+      /^\d{8}$/.test(day.date) && day.date < date && day.data?.length).map(day => day.date));
+    const previousDate = priorDates.sort().at(-1) || '';
+    const priorSeries = valid.map(s => pointsOf(s.history.find(day => day.date === previousDate)));
     const index = readTicker(D,'sh000001');
     const points = slots.map((minute,i) => {
       let amount = 0, cumulative = 0, coverage = 0, increments = 0;
@@ -59,13 +63,16 @@
           increments++;
         }
       }
-      return {minute,amount:increments && increments===valid.length ? amount : null,
+      const prior = priorSeries.map(points => points.get(minute)?.amountYuan).filter(Number.isFinite);
+      const previous = prior.length && prior.length === valid.length
+        ? prior.reduce((sum, yuan) => sum + yuan, 0) / 1e8 : null;
+      return {minute,previous,previousCoverage:prior.length,amount:increments && increments===valid.length ? amount : null,
         cumulative:coverage && coverage===valid.length ? cumulative : null,coverage,increments,
         index:index.date===date ? index.points.get(minute)?.price ?? null : null};
     });
     const latest = points.findLast(p=>p.coverage || Number.isFinite(p.index));
     const indexChange = index.date===date && index.qt[30]?.startsWith(date) ? num(index.qt[32]) : null;
-    return {date,series,valid,points,latest,indexChange};
+    return {date,previousDate,series,valid,points,latest,indexChange};
   }
 
   function deltaYuan(start,end) {
@@ -176,7 +183,7 @@
     const x=i=>left+width*i/(slots.length-1);
     const present=model.points.filter(p=>Number.isFinite(p.amount));
     const indexes=model.points.filter(p=>Number.isFinite(p.index));
-    const cumulative=model.points.map(p=>p.cumulative).filter(Number.isFinite);
+    const cumulative=model.points.flatMap(p=>[p.cumulative,p.previous]).filter(Number.isFinite);
     const peak=present.reduce((a,b)=>!a||a.amount<b.amount?b:a,null);
     const peakIndex=indexes.reduce((a,b)=>!a||a.index<b.index?b:a,null);
     const lowIndex=indexes.reduce((a,b)=>!a||a.index>b.index?b:a,null);
@@ -202,14 +209,15 @@
       const yv=y(p.amount,0,maxAmount);
       parts.push('<rect x="'+(x(i)-barWidth/2)+'" y="'+yv+'" width="'+barWidth+'" height="'+Math.max(0,bottom-yv)+'" fill="#7797b8"/>');
     }
-    for(const [key,min,max,color] of [['cumulative',0,maxCum,'#08706c'],['index',idxLo,idxHi,'#b46619']]) {
+    for(const [key,min,max,color] of [['previous',0,maxCum,'#696b9b'],['cumulative',0,maxCum,'#08706c'],['index',idxLo,idxHi,'#b46619']]) {
       let path='',restart=true;
       for(const [i,p] of model.points.entries()) {
         if(!Number.isFinite(p[key])) {restart=true;continue;}
         path+=(restart?'M':'L')+x(i).toFixed(2)+' '+y(p[key],min,max).toFixed(2)+' ';
         restart=false;
       }
-      parts.push('<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>');
+      const dash=key==='previous'?' stroke-dasharray="5 4"':'';
+      parts.push('<path data-series="'+key+'" d="'+path+'" fill="none" stroke="'+color+'"'+dash+' stroke-width="2" stroke-linejoin="round"/>');
     }
     for(const [p,key,t,min,max,color] of [[peak,'amount','峰值',0,maxAmount,'#c44b42'],[peakIndex,'index','最高',idxLo,idxHi,'#c44b42'],[lowIndex,'index','最低',idxLo,idxHi,'#218163']]) {
       if(!p) continue;
@@ -254,11 +262,11 @@
         '<div class="mv-info"><div class="mv-sum"><div><span>ETF 累计成交额</span><strong>'+fmt(lastAmount)+' <small>亿元</small></strong></div>'+
           '<div><span>上证指数</span><strong>'+fmt(latest?.index)+' <small>点</small></strong><em class="'+(m.indexChange<0?'mv-down':m.indexChange>0?'mv-up':'')+'">'+percent(m.indexChange)+'</em></div></div>'+
           '<div class="mv-asof"><span>'+prettyDate(m.date)+' · 分时覆盖 '+available+'/'+total+' 只</span><button type="button" class="mv-reload">'+(options.refresh?'刷新':'重读快照')+'</button></div></div>'+
-        '<div class="mv-legend"><span><i></i>分钟成交额 · 左轴</span><span><i></i>上证指数 · 右轴</span><span><i></i>累计成交额 · 独立尺度</span></div>'+
-        '<svg class="mv-plot" role="img" tabindex="0" aria-label="每分钟成交额和上证指数。用左右方向键查看相邻时点"></svg>'+
-        '<div class="mv-detail" aria-live="polite"><div class="mv-values"><div class="mv-at"><span>交易时点</span><b></b></div><div><span>分钟成交额</span><b></b></div><div><span>累计成交额</span><b></b></div><div><span>上证指数</span><b></b></div></div><small class="mv-coverage" hidden></small></div>'+
+        '<div class="mv-legend"><span><i></i>分钟成交额 · 左轴</span><span><i></i>上证指数 · 右轴</span><span><i></i>当日累计</span><span><i></i>上日累计 · '+prettyDate(m.previousDate)+'</span></div>'+
+        '<svg class="mv-plot" role="img" tabindex="0" aria-label="分钟成交额、两日累计成交额和上证指数。用左右方向键查看相邻时点"></svg>'+
+        '<div class="mv-detail" aria-live="polite"><div class="mv-values"><div class="mv-at"><span>交易时点</span><b></b></div><div><span>分钟成交额</span><b></b></div><div><span>当日累计</span><b></b></div><div><span>上日同期累计</span><b></b></div><div><span>上证指数</span><b></b></div></div><small class="mv-coverage" hidden></small></div>'+
         '<div class="mv-feedback" role="status"></div><details class="mv-members"><summary>查看 '+total+' 只 ETF 名单</summary><div>'+members+'</div></details>'+
-        '<details class="mv-help"><summary>分时图与统计范围</summary><p>两组 ETF 名单按代码去重。每根柱表示相邻交易分钟的成交额，开盘首柱包含竞价。上证指数与累计成交额各用独立尺度。分钟缺失或累计值回退时，该分钟柱留空。</p>'+
+        '<details class="mv-help"><summary>分时图与统计范围</summary><p>两组 ETF 按代码去重。每根柱表示相邻交易分钟的成交额，开盘首柱包含竞价。两条累计线按同一尺度绘制。虚线取本日有分时的同一批 ETF 在上一交易日同一分钟的累计额，缺少任一只便留空。分钟成交额和上证指数分别读左轴和右轴。</p>'+
         '<p class="mv-extrema"></p><p>成交额反映交易活跃度，无法据此识别交易账户。</p></details></div>';
       for(const el of host.querySelectorAll('details'))el.open=keptOpen.has(el.className);
       const svg=host.querySelector('svg'), detail=host.querySelector('.mv-detail');
@@ -270,10 +278,10 @@
         const container=host.querySelector('.mv-minutes');
         if(cursor)container.dataset.selected=selected;else delete container.dataset.selected;
         const p=m.points[selected];
-        const values=[clock(p.minute),fmt(p.amount)+' 亿',fmt(p.cumulative)+' 亿',fmt(p.index)+' 点'];
+        const values=[clock(p.minute),fmt(p.amount)+' 亿',fmt(p.cumulative)+' 亿',fmt(p.previous)+' 亿',fmt(p.index)+' 点'];
         values.forEach((v,j)=>{if(valueCells[j].textContent!==v)valueCells[j].textContent=v;});
-        coverage.hidden=p.increments>=total;
-        coverage.textContent=coverage.hidden?'':'分钟成交覆盖 '+p.increments+'/'+total+' 只';
+        coverage.hidden=p.increments>=total && p.previousCoverage>=total;
+        coverage.textContent=coverage.hidden?'':'分钟成交覆盖 '+p.increments+'/'+total+' 只 · 上日同期覆盖 '+p.previousCoverage+'/'+available+' 只';
         const marker=svg.querySelector('.mv-cursor');
         if(marker&&layout){marker.setAttribute('x1',layout.x(selected));marker.setAttribute('x2',layout.x(selected));marker.setAttribute('visibility',cursor?'visible':'hidden');}
       };

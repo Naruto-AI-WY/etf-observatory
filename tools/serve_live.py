@@ -69,12 +69,12 @@ def minute_jobs(tickers):
     return [(t, f"{QUOTE}/minute/query?code={t}", ["data"]) for t in tickers]
 
 
-def history_jobs():
-    return [(t, f"{HISTORY}/day/query?code={t}", ["data"]) for t in MONITOR]
+def history_jobs(etfs):
+    return [(t, f"{HISTORY}/day/query?code={t}", ["data"]) for t in etfs]
 
 
-def history_ready(data, date):
-    for ticker in MONITOR:
+def history_ready(data, date, etfs):
+    for ticker in etfs:
         history = data.get(ticker, {}).get("data", {}).get(ticker, {}).get("data", [])
         # Today's row anchors the prior sessions to the new trading day.
         # Recently listed funds may have fewer than four complete prior days.
@@ -225,11 +225,12 @@ class QuoteCache:
                             raise ValueError(f"{ticker} 分时交易日尚未对齐")
                 else:
                     updated["minutes"] = previous["minutes"]
-                if history_ready(previous["days"], date):
+                etfs = [ticker for ticker in tickers if ticker != "sh000001"]
+                if history_ready(previous["days"], date, etfs):
                     updated["days"] = previous["days"]
                 else:
-                    updated["days"] = dict(executor.map(read_resource, history_jobs()))
-                    if not history_ready(updated["days"], date):
+                    updated["days"] = dict(executor.map(read_resource, history_jobs(etfs)))
+                    if not history_ready(updated["days"], date, etfs):
                         raise ValueError("历史基线尚未切换到当前交易日")
 
             stats = coverage(updated)
