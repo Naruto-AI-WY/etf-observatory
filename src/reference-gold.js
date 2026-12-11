@@ -137,7 +137,7 @@
         const first=rows[0]?.price;
         const lines=[series('price','现货金价','#9c7124',' '+label,{extrema:true,fill:'#c49b4d26'})];
         const overlay=rateToggle.checked&&latestRate;
-        if(overlay){rows.forEach(r=>{r.rate=latestRate.value;});lines.push(series('rate','最近公布 TIPS','#7054a2','%',{axis:1,dash:true}));}
+        if(overlay){rows.forEach(r=>{r.rate=latestRate.value;});lines.push(series('rate','最近公布 TIPS','#7054a2','%',{axis:1,dash:true,horizontalReference:true,referenceValue:latestRate.value}));}
         chart('gold-plot',rows,lines,{
           compact:true,title:day+' 黄金分时',relativeTo:overlay?null:first,position:r=>r.dayFraction,emptyOutside:true,
           ticks:w=>(w<560?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h=>[h/24,String(h).padStart(2,'0')+':00']),

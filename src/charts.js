@@ -291,6 +291,10 @@ const TrackerCharts = (() => {
         ctx.lineJoin = 'round';
         ctx.lineCap = 'round';
         ctx.setLineDash(s.dash ? [6, 5] : []);
+        if(s.horizontalReference && numeric(s.referenceValue)){
+          const level=y(s.referenceValue,side);
+          ctx.beginPath();ctx.moveTo(left,level);ctx.lineTo(right,level);ctx.stroke();ctx.setLineDash([]);continue;
+        }
         if(marketAxis){
           let previous=-1;
           ctx.beginPath();
