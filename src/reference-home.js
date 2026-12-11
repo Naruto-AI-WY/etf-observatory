@@ -203,7 +203,9 @@
       header.textContent=(live?'行情已连接':'行情快照')+' · '+(model.time||'待更新');
       header.title=[model.sourceLabel,date(model.date),model.time].filter(Boolean).join(' ');
     }
-    el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate);
+    const disclosed=model.shareCoverage;
+    el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate) +
+      (disclosed?.basket>0?' · 已披露 '+disclosed.covered+'/'+disclosed.basket+' 只':'');
     renderGroups(state,model);
     el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
     const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount

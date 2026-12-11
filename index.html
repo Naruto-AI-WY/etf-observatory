@@ -3106,12 +3106,17 @@ window.ETFFundReview = (() => {
     const date = flow?.date || '', latest = batch(flow);
     const officialSummary = ref.dashboard?.summary || dashboard.disclosed_summary || dashboard.summary || {};
     const avg20 = value(officialSummary.avg20_yi);
-    const previousDate = ref.dashboard?.latest_share_coverage || dashboard.latest_share_coverage;
-    const confirmed = (ref.dashboard?.history?.pool || dashboard.history?.pool || []).findLast(row=>row.delta_yi!=null);
-    const knownDisclosure = [confirmed?.date,D['flow-overview']?.as_of_date,
-      value(previousDate?.covered)>0 ? previousDate.date : ''].filter(Boolean).sort().at(-1);
+    const sources = [dashboard,ref.dashboard].filter(Boolean);
+    const coverage = sources.map(s=>s.latest_share_coverage)
+      .filter(c=>c && /^\d{8}$/.test(c.date) && value(c.covered)>0)
+      .sort((a,b)=>a.date.localeCompare(b.date) || a.covered-b.covered).at(-1);
+    const confirmed = sources.map(s=>s.history?.pool?.findLast(row=>row.delta_yi!=null)?.date);
+    const knownDisclosure = [...confirmed,D['flow-overview']?.as_of_date,coverage?.date]
+      .filter(d=>/^\d{8}$/.test(d)).sort().at(-1);
+    const lastRun = sources.map(s=>s.latest_run?.finished_at).filter(s=>Number.isFinite(Date.parse(s)))
+      .sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1);
     const data = {date,time:latest?.time || '',poolCount:funds.length,coverage:0,replayCoverage:0,
-      collectedAt:collected(ref.dashboard?.latest_run?.finished_at || dashboard.latest_run?.finished_at),
+      collectedAt:collected(lastRun),shareCoverage:coverage?.date===knownDisclosure ? coverage : null,
       shareDate:knownDisclosure,points:[],summary:{avg20},referenceBatch:official ? {...batch(official),sourceLabel:'原站公开估算快照'} : null,
       volume:volumeModel([ref.volume,D['market-volume']].filter(Boolean).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).at(-1))};
     if (!flow) {data.sourceLabel='等待有效报价';return data;}
@@ -3412,7 +3417,9 @@ window.ETFFundReview = (() => {
       header.textContent=(live?'行情已连接':'行情快照')+' · '+(model.time||'待更新');
       header.title=[model.sourceLabel,date(model.date),model.time].filter(Boolean).join(' ');
     }
-    el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate);
+    const disclosed=model.shareCoverage;
+    el['share-date'].textContent = '最新确认份额 ' + date(model.shareDate) +
+      (disclosed?.basket>0?' · 已披露 '+disclosed.covered+'/'+disclosed.basket+' 只':'');
     renderGroups(state,model);
     el.count.textContent = '重点池 ' + (model.poolCount ?? '—') + ' 只';
     const replayScope = finite(model.replayCoverage) && model.replayCoverage < model.poolCount
