@@ -50,15 +50,21 @@ window.renderExtraSections = function renderExtraSections(ctx) {
     const host = section('sections-before','share-statistics','观察池申赎与成交统计','按交易日汇总申购、赎回和成交量能。选择日期可展开逐只基金的份额变化与收盘价。');
     host.innerHTML = '<div class="choicebar">' + toolSelect('extra-stats-range','','交易日数') +
       '</div><div id="extra-stats-table"></div>';
-    const columns = ['交易日期','份额变化（亿份）','申购估算（亿）','赎回估算（亿）','净申赎（亿）','成交额（亿）','成交倍量','披露覆盖'];
+    const indexByDate=new Map((D['shanghai-index']?.rows||[]).map(r=>[r.date,r]));
+    const columns = ['交易日期','份额变化（亿份）','申购估算（亿）','赎回估算（亿）','净申赎（亿）','成交额（亿）','成交倍量','披露覆盖','申赎方向','上证收盘','涨跌幅','最高','最低'];
     let expanded = null;
     function render() {
       const selected = $('extra-stats-range').value;
       const days = (D['pool-stats-' + selected]?.rows ?? [...stats.values()].slice(-Number(selected))).slice().reverse();
       const container = $('extra-stats-table');
-      container.innerHTML = table(columns, days.map(row => [date(row.date),signed(row.shares_change_yi),fmt(row.buy_amount_yi),
+      container.innerHTML = table(columns, days.map(row => {
+        const index=indexByDate.get(row.date),net=row.net_amount_yi;
+        const direction=!number(net)?'—':net>0?'估算净申购':net<0?'估算净赎回':'申赎持平';
+        return [date(row.date),signed(row.shares_change_yi),fmt(row.buy_amount_yi),
         fmt(row.sell_amount_yi),signed(row.net_amount_yi),fmt(row.turnover_yi),number(row.turnover_multiple) ? fmt(row.turnover_multiple) + '×' : '—',
-        (row.coverage_count ?? '—') + '/' + (row.basket_count ?? '—')]), '各交易日申赎与成交统计');
+        (row.coverage_count ?? '—') + '/' + (row.basket_count ?? '—'),direction,fmt(index?.close),
+          number(index?.close)&&index.prev_close>0?signed(100*(index.close/index.prev_close-1))+'%':'—',fmt(index?.high),fmt(index?.low)];
+      }), '各交易日申赎与成交统计');
       const viewport = container.querySelector('.tablewrap');
       viewport.style.maxHeight = '29rem';
       const rows = [...viewport.querySelector('tbody').rows];
@@ -199,8 +205,7 @@ window.renderExtraSections = function renderExtraSections(ctx) {
           value:active.length && priced.length === active.length ? priced.reduce((a,p) => a+p.shares_yi*p.rep_price,0) : null};
       });
       const last = values.at(-1), sr = rebound(values,'shares','亿份'), vr = rebound(values,'value','亿元');
-      $('recovery-group-kpis').innerHTML = metric('最新合计份额',fmt(last?.shares) + ' 亿份',last?.label) +
-        metric('最新估算市值',fmt(last?.value) + ' 亿元',last?.label) + extrema(values,'shares','分组份额','亿份') + extrema(values,'value','分组市值','亿元') + metric('份额自低点回升',...sr) + metric('市值自低点回升',...vr);
+      $('recovery-group-kpis').innerHTML = extrema(values,'shares','分组份额','亿份') + extrema(values,'value','分组市值','亿元') + metric('份额自低点回升',...sr) + metric('市值自低点回升',...vr);
       chart('group-recovery-chart',values,[series('shares','份额 · 左轴',colors.green,' 亿份'),series('value','市值 · 右轴',colors.blue,' 亿元',{axis:1})],
         {compact:true,title:'指数分组的份额与估算市值'});
       $('recovery-group-status').textContent = last ? '期末份额覆盖 ' + last.covered + '/' + last.expected + ' 只，价格覆盖 ' +
